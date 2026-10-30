@@ -1,0 +1,3 @@
+-- El campo `User.role` se almacena como TEXT, por lo que no requiere un cambio estructural
+-- para soportar el rol `EDITOR`. Este archivo deja constancia del cambio compatible con
+-- la base de datos actual y evita romper datos ya existentes.

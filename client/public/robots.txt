@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /app/
+Disallow: /admin/
+Disallow: /iniciar-sesion
+Disallow: /crear-cuenta
+Disallow: /recuperar-contrasena
+Disallow: /restablecer-contrasena
+
+# Sustituir por el dominio oficial cuando esté confirmado.
+Sitemap: http://localhost:5173/sitemap.xml

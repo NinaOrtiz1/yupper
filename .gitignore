@@ -1,0 +1,47 @@
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.local
+.env.*.local
+server/prisma/*.db
+server/prisma/*.db-journal
+server/uploads/*
+!server/uploads/.gitkeep
+*.log
+.DS_Store
+.vscode/
+.idea/
+.temp/
+test-results/
+playwright-report/
+
+# Variables de entorno: nunca subir configuraciones privadas
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Dependencias y compilaciones
+node_modules/
+dist/
+build/
+coverage/
+
+# Archivos locales de desarrollo
+.vscode/
+.idea/
+*.log
+
+# Bases de datos locales
+*.db
+*.db-journal
+
+# Archivos generados
+.DS_Store
+Thumbs.db
+
+todas las imagenes/
+file.jpe
+
