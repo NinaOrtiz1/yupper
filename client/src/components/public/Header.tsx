@@ -50,9 +50,7 @@ export function Header() {
                 clsx(
                   'rounded-lg px-3 py-2 text-[13px] font-semibold transition-colors',
                   'text-[rgb(var(--theme-muted-rgb))] hover:bg-[rgb(var(--theme-raised-rgb))] hover:text-[rgb(var(--theme-text-rgb))]',
-                  isActive &&
-                    item.to !== '/#como-funciona' &&
-                    'text-[rgb(var(--theme-text-rgb))]',
+                  isActive && 'text-[rgb(var(--theme-text-rgb))]',
                 )
               }
             >

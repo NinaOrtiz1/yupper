@@ -209,17 +209,40 @@ export const fallbackServices: ServiceFeature[] = [
   },
 ];
 
+export const serviceCatalogGroups = [
+  {
+    label: 'Movilidad y transporte',
+    description: 'Solicitudes, viajes, conductores y coordinación operativa.',
+    items: ['customer', 'driver', 'delivery', 'fleet'],
+  },
+  {
+    label: 'Compra y comercio',
+    description: 'Catálogos, comercios, productos y pagos.',
+    items: ['commerce', 'merchant', 'payments'],
+  },
+  {
+    label: 'Experiencia del usuario',
+    description: 'Soporte, historial, notificaciones y cuenta.',
+    items: ['support', 'analytics'],
+  },
+  {
+    label: 'Próximamente',
+    description: 'Funciones en desarrollo, pruebas y despliegue gradual.',
+    items: ['food'],
+  },
+] as const;
+
 export const fallbackContent: SiteContent = {
   about: {
-    title: 'Una plataforma que conecta clientes, repartidores y comercios.',
+    title: 'Un ecosistema digital que conecta personas, conductores y comercios.',
     intro:
-      'YUPPER reúne comercios, productos y solicitudes en una sola plataforma. Puedes acceder desde el navegador y consultar las opciones disponibles en tu cuenta.',
+      'YUPPER reúne servicios, herramientas y experiencias en una sola plataforma. La aplicación móvil y YUPPER Web comparten identidad, cuenta y objetivo: simplificar la conexión entre quienes necesitan un servicio y quienes lo ofrecen.',
     note: 'Texto base editable desde el panel administrativo.',
     pendingApproval: false,
   },
   mission: {
     title: 'Misión',
-    text: 'Impulsar una plataforma accesible que conecte a clientes, repartidores y comercios mediante herramientas claras y seguras.',
+    text: 'Impulsar un ecosistema digital accesible que conecte a clientes, conductores y comercios mediante herramientas claras, seguras y adaptadas a su día a día.',
     pendingApproval: true,
     note: 'Contenido propuesto — pendiente de aprobación oficial.',
   },
@@ -252,12 +275,12 @@ export const fallbackContent: SiteContent = {
     pendingApproval: false,
   },
   download: {
-    title: 'Accede a YUPPER desde tus dispositivos',
+    title: 'Lleva YUPPER contigo',
     compatibility: [
-      'Aplicación Android en preparación.',
-      'Requisitos mínimos oficiales pendientes de confirmación.',
+      'Los botones y códigos QR se habilitan para los enlaces oficiales configurados.',
+      'Elige la aplicación que corresponde a tu tipo de cuenta.',
     ],
-    note: 'El enlace de Google Play se configurará mediante variables de entorno cuando esté disponible.',
+    note: 'Los enlaces de Google Play corresponden a las fichas originales de clientes y socios.',
     pendingApproval: false,
   },
   contact: {

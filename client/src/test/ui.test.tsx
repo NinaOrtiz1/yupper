@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
 import { ServiceCard } from '@/components/public/ServiceCard';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -9,6 +10,7 @@ import { HomePage } from '@/pages/public/Home';
 import { formatCurrency, initials, statusLabel, statusTone } from '@/lib/format';
 import { hasRole, roleHome } from '@/lib/roles';
 import { publicServiceStatus } from '@/lib/serviceAvailability';
+import { fallbackContent, fallbackServices } from '@/lib/fallbacks';
 import type { ServiceFeature, User } from '@/lib/types';
 
 const service = (slug: string, status: ServiceFeature['status']): ServiceFeature => ({
@@ -35,6 +37,26 @@ const user = (role: User['role']): User => ({
   createdAt: '2026-01-01T00:00:00.000Z',
 });
 
+function renderHomePage() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  queryClient.setQueryData(['public', 'services'], { services: fallbackServices });
+  queryClient.setQueryData(['public', 'content'], { content: fallbackContent });
+  queryClient.setQueryData(['public', 'news', { pageSize: 3 }], {
+    posts: [],
+    meta: { page: 1, pageSize: 3, total: 0, pages: 0 },
+  });
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
 describe('Button', () => {
   it('ejecuta la acción al hacer clic', () => {
     const onClick = vi.fn();
@@ -59,17 +81,29 @@ describe('Button', () => {
 
 describe('página principal', () => {
   it('presenta una sola marca y aclara que los mandados no están disponibles', () => {
-    render(
-      <MemoryRouter>
-        <HomePage />
-      </MemoryRouter>,
-    );
+    renderHomePage();
 
     expect(screen.getByRole('heading', { level: 1, name: /Tus pedidos y mandados, más fáciles con YUPPER/ })).toBeInTheDocument();
     expect(screen.getByText('No hay un proceso independiente para mandados ni una opción para iniciar ese tipo de encargo.')).toBeInTheDocument();
     expect(screen.queryByText(/YUPPER Delivery|YUPPER Food|YUPPER Market|YUPPER Rides/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Comenzar' })).toHaveAttribute('href', '/crear-cuenta');
     expect(screen.getByRole('link', { name: 'Conocer cómo funciona' })).toHaveAttribute('href', '#como-funciona');
+    expect(screen.getByRole('heading', { name: 'Misión' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Visión' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Descargar para Clientes/ })).toHaveAttribute(
+      'href',
+      'https://play.google.com/store/apps/details?id=com.yupper.user',
+    );
+    expect(screen.getByRole('link', { name: /Descargar para Socios/ })).toHaveAttribute(
+      'href',
+      'https://play.google.com/store/apps/details?id=com.yupper.partner',
+    );
+    expect(screen.getByText('com.yupper.user')).toBeInTheDocument();
+    expect(screen.getByText('com.yupper.partner')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Explorar servicio' })).toHaveAttribute(
+      'href',
+      '/servicios/delivery',
+    );
   });
 });
 

@@ -11,7 +11,7 @@ const defaultGooglePlayUrls = {
 
 export const siteConfig = {
   name: 'YUPPER',
-  tagline: 'Tus pedidos y mandados, más fáciles.',
+  tagline: 'Todo lo que necesitas, en un solo lugar.',
   description:
     'Consulta comercios y productos disponibles, y envía solicitudes desde una sola plataforma. Los mandados independientes aún no están disponibles.',
   url: clean(env.VITE_SITE_URL) || (typeof window !== 'undefined' ? window.location.origin : ''),
@@ -26,21 +26,29 @@ export const siteConfig = {
   ].filter((social) => social.url.length > 0),
 };
 
-export function isValidHttpUrl(value: string): boolean {
-  if (!value) return false;
+function isValidGooglePlayUrl(value: string, packageId: string): boolean {
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' || url.protocol === 'http:';
+    return (
+      url.protocol === 'https:'
+      && url.hostname === 'play.google.com'
+      && url.pathname === '/store/apps/details'
+      && url.searchParams.get('id') === packageId
+    );
   } catch {
     return false;
   }
 }
 
-export const appStoreReady = isValidHttpUrl(siteConfig.googlePlayUrl);
-export const appStoreDriverReady = isValidHttpUrl(siteConfig.googlePlayDriverUrl);
+export const appStoreReady = isValidGooglePlayUrl(siteConfig.googlePlayUrl, 'com.yupper.user');
+export const appStoreDriverReady = isValidGooglePlayUrl(siteConfig.googlePlayDriverUrl, 'com.yupper.partner');
 
 export const publicNav = [
   { label: 'Inicio', to: '/' },
-  { label: 'Cómo funciona', to: '/#como-funciona' },
-  { label: 'Ayuda', to: '/ayuda' },
+  { label: '¿Qué es YUPPER?', to: '/#que-es-yupper' },
+  { label: 'Servicios', to: '/servicios' },
+  { label: 'Beneficios', to: '/#beneficios' },
+  { label: 'Nosotros', to: '/nosotros' },
+  { label: 'Novedades', to: '/novedades' },
+  { label: 'Descargar', to: '/descargar' },
 ] as const;

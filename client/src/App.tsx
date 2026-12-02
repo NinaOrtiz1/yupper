@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { DashboardLayout } from '@/components/dashboard/DashboardLayout';
 import { ProtectedRoute, RoleRoute } from '@/components/dashboard/RouteGuards';
@@ -44,6 +44,8 @@ import { NewsPage } from '@/pages/public/NewsPage';
 import { NotFoundPage } from '@/pages/public/NotFoundPage';
 import { PrivacyPage } from '@/pages/public/PrivacyPage';
 import { ServerErrorPage } from '@/pages/public/ServerErrorPage';
+import { ServiceDetailPage } from '@/pages/public/ServiceDetailPage';
+import { ServicesPage } from '@/pages/public/ServicesPage';
 import { TermsPage } from '@/pages/public/TermsPage';
 
 export default function App() {
@@ -51,7 +53,9 @@ export default function App() {
     <Routes>
       <Route element={<PublicLayout />}>
         <Route index element={<HomePage />} />
-        <Route path="servicios/*" element={<Navigate to="/#como-funciona" replace />} />
+        <Route path="servicios" element={<ServicesPage />} />
+        <Route path="servicios/:slug" element={<ServiceDetailPage />} />
+        <Route path="servicios/proximamente/:slug" element={<FutureServicePage />} />
         <Route
           path="admin/servicios/proximamente/:slug"
           element={

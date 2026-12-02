@@ -8,7 +8,7 @@ import { Accordion } from '@/components/public/Accordion';
 import { CtaBand } from '@/components/public/CtaBand';
 import { buttonStyles } from '@/components/ui/Button';
 import { useContent } from '@/hooks/usePublicData';
-import { appStoreReady } from '@/config/site';
+import { appStoreDriverReady, appStoreReady } from '@/config/site';
 
 const steps = [
   {
@@ -18,22 +18,22 @@ const steps = [
   },
   {
     icon: Bell,
-    title: 'Sigue las novedades',
-    text: 'La publicación de la aplicación se anunciará en la sección de novedades del sitio.',
+    title: 'Elige tu aplicación',
+    text: 'Hay opciones separadas para clientes y socios; cada una tiene su enlace y código QR.',
   },
   {
     icon: QrCode,
-    title: 'Escanea el QR cuando esté listo',
-    text: 'Al configurar la URL oficial de Google Play, el código QR se generará automáticamente.',
+    title: 'Abre Google Play',
+    text: 'Usa el botón o escanea el QR de la ficha oficial configurada para tu aplicación.',
   },
 ];
 
 const faqs = [
   {
     question: '¿La aplicación ya está disponible en Google Play?',
-    answer: appStoreReady
-      ? 'Sí. Puedes utilizar el botón o el código QR de esta página para acceder a la ficha oficial en Google Play.'
-      : 'Todavía no. La aplicación Android está en preparación. Cuando la ficha oficial esté publicada, el enlace y el código QR se habilitarán automáticamente.',
+    answer: appStoreReady && appStoreDriverReady
+      ? 'Hay enlaces configurados para las aplicaciones de clientes y socios. Usa el botón o el código QR correspondiente para abrir la ficha de Google Play.'
+      : 'La página habilita por separado el botón y el código QR de cada aplicación cuando su enlace oficial válido está configurado.',
   },
   {
     question: '¿Puedo usar YUPPER sin instalar la aplicación?',
@@ -42,9 +42,9 @@ const faqs = [
   },
   {
     question: '¿El código QR ya funciona?',
-    answer: appStoreReady
-      ? 'Sí. El código QR apunta a la URL oficial configurada para Google Play.'
-      : 'No. El código QR solo se muestra cuando existe una URL válida configurada para Google Play. Evitamos publicar enlaces o códigos que no funcionen.',
+    answer: appStoreReady && appStoreDriverReady
+      ? 'Los códigos QR visibles abren las fichas de Google Play configuradas para clientes y socios.'
+      : 'Cada código QR se muestra únicamente cuando existe un enlace válido configurado para esa aplicación.',
   },
   {
     question: '¿La cuenta de la app será la misma que en la web?',
@@ -60,13 +60,13 @@ export function DownloadPage() {
     <>
       <Seo
         title="Descargar — YUPPER"
-        description="Conoce el estado de la aplicación móvil de YUPPER y accede desde cualquier navegador."
+        description="Descarga las aplicaciones YUPPER para clientes y socios o accede a la plataforma desde el navegador."
         path="/descargar"
       />
       <PageHero
         eyebrow="Descargar"
-        title="YUPPER en tu teléfono y en la web."
-        description="Consulta el estado de la aplicación móvil. Mientras tanto, puedes acceder a YUPPER desde cualquier navegador."
+        title="YUPPER para clientes y socios."
+        description="Elige la aplicación correspondiente a tu cuenta, abre su enlace oficial de Google Play o escanea el código QR. YUPPER Web también está disponible desde el navegador."
         breadcrumbs={[{ label: 'Descargar' }]}
       >
         <div className="flex flex-wrap gap-3">
@@ -102,8 +102,8 @@ export function DownloadPage() {
                 Tres pasos, sin promesas que no podamos cumplir.
               </h2>
               <p className="mt-3 text-sm leading-7 text-slate-500 dark:text-slate-400">
-                Publicamos únicamente enlaces disponibles. Si la app aún no está lista, te mostramos el
-                estado real y cómo usar la plataforma web.
+                Los enlaces y códigos QR corresponden a las aplicaciones de clientes y socios. También puedes
+                usar la plataforma web desde el navegador.
               </p>
             </div>
           </Reveal>
@@ -133,17 +133,17 @@ export function DownloadPage() {
                 </span>
                 <div>
                   <p className="text-sm font-bold text-navy-900 dark:text-white">
-                    ¿Buscas la aplicación móvil?
+                    ¿Buscas acceso desde el navegador?
                   </p>
                   <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                    No publicamos botones de descarga que no funcionen ni enlaces de tiendas no oficiales.
-                    Cuando la aplicación esté disponible, esta página mostrará el acceso oficial.
+                    YUPPER Web está disponible sin instalar una aplicación. Para Android, elige el acceso de
+                    cliente o socio en esta página.
                   </p>
                   <Link
-                    to="/contacto"
+                    to="/app"
                     className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-navy-900 dark:text-white"
                   >
-                    Consultar estado de la app <ArrowRight className="size-3.5" aria-hidden />
+                    Usar YUPPER Web <ArrowRight className="size-3.5" aria-hidden />
                   </Link>
                 </div>
               </div>
@@ -160,7 +160,7 @@ export function DownloadPage() {
               Sobre la descarga y la app.
             </h2>
             <p className="mt-3 text-sm leading-7 text-slate-500 dark:text-slate-400">
-              Respuestas claras sobre el estado de la aplicación móvil y el acceso desde el navegador.
+              Respuestas sobre las aplicaciones YUPPER para clientes y socios, sus códigos QR y el acceso web.
             </p>
             <Link to="/preguntas-frecuentes" className={buttonStyles({ variant: 'outline', size: 'md', className: 'mt-6' })}>
               Ver todas las preguntas <ArrowRight className="size-4" aria-hidden />
@@ -173,8 +173,8 @@ export function DownloadPage() {
       </section>
 
       <CtaBand
-        title="Mientras llega la app, la web ya está lista."
-        description="Crea tu cuenta y accede a YUPPER desde cualquier dispositivo."
+        title="YUPPER desde la web o la aplicación."
+        description="Crea tu cuenta y accede desde el navegador o desde la aplicación que corresponde a tu rol."
         primaryLabel="Usar YUPPER"
         primaryTo="/app"
         secondaryLabel="Crear cuenta"

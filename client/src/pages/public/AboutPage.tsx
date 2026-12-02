@@ -75,11 +75,11 @@ export function AboutPage() {
       <PageHero
         eyebrow="Nosotros"
         title="Una identidad digital construida para conectar."
-        description="YUPPER reúne en una sola plataforma a quienes realizan solicitudes, reparten pedidos y atienden comercios."
+        description="YUPPER integra servicios, personas y negocios en una misma experiencia. Esta sección reúne la información institucional disponible y marca claramente el contenido que aún requiere aprobación."
         breadcrumbs={[{ label: 'Nosotros' }]}
       >
-        <Link to="/#como-funciona" className={buttonStyles({ variant: 'primary', size: 'md' })}>
-          Conocer cómo funciona <ArrowRight className="size-4" aria-hidden />
+        <Link to="/servicios" className={buttonStyles({ variant: 'primary', size: 'md' })}>
+          Conocer los servicios <ArrowRight className="size-4" aria-hidden />
         </Link>
       </PageHero>
 
@@ -101,7 +101,7 @@ export function AboutPage() {
                   Nuestra propuesta
                 </div>
                 <p className="mt-2 text-sm font-semibold leading-6 text-navy-900 dark:text-white">
-                  Una plataforma que conecta clientes, repartidores y comercios.
+                  Un ecosistema digital que conecta personas, conductores y comercios.
                 </p>
                 {about?.note && <p className="mt-2 text-[11px] text-slate-400">{about.note}</p>}
               </div>
@@ -115,12 +115,12 @@ export function AboutPage() {
           <Reveal delay={100}>
             <SectionHeading
               eyebrow="Quiénes somos"
-              title={about?.title ?? 'Una plataforma que conecta clientes, repartidores y comercios.'}
+              title={about?.title ?? 'Un ecosistema digital que conecta personas, conductores y comercios.'}
               description={about?.intro}
             />
             <div className="mt-6 space-y-3">
               {[
-                'La experiencia web y la futura aplicación móvil comparten identidad y cuenta.',
+                'La aplicación móvil y YUPPER Web comparten identidad y cuenta.',
                 'Cada rol accede únicamente a las herramientas que necesita.',
                 'La administración de contenido y comercios está centralizada.',
               ].map((item) => (
@@ -238,7 +238,7 @@ export function AboutPage() {
                   Personas y negocios conectados
                 </h3>
                 <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                  Tres roles y una misma plataforma. Cada uno cuenta con herramientas
+                  Tres roles, tres experiencias y una misma plataforma. Cada uno cuenta con herramientas
                   adaptadas a su responsabilidad.
                 </p>
                 <div className="mt-6 space-y-3">
@@ -258,10 +258,10 @@ export function AboutPage() {
                   ))}
                 </div>
                 <Link
-                  to="/#como-funciona"
+                  to="/servicios"
                   className={buttonStyles({ variant: 'outline', size: 'md', fullWidth: true, className: 'mt-6' })}
                 >
-                  Conocer cómo funciona <ArrowRight className="size-4" aria-hidden />
+                  Explorar los servicios <ArrowRight className="size-4" aria-hidden />
                 </Link>
               </div>
             </Reveal>
