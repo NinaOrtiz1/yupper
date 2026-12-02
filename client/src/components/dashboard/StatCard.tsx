@@ -4,12 +4,12 @@ import { clsx } from 'clsx';
 type Tone = 'navy' | 'coral' | 'cyan' | 'emerald' | 'amber' | 'slate';
 
 const tones: Record<Tone, string> = {
-  navy: 'bg-[#1a2330] text-[#FFC72C]',
-  coral: 'bg-[#1f2937] text-[#FFC72C]',
-  cyan: 'bg-[#16212b] text-[#8ad1ff]',
-  emerald: 'bg-[#152a22] text-[#7ae3a5]',
-  amber: 'bg-[#2a220d] text-[#f7c75c]',
-  slate: 'bg-[#1c2430] text-[#e6edf7]',
+  navy: 'bg-[rgb(var(--theme-raised-rgb))] text-[rgb(var(--theme-text-rgb))]',
+  coral: 'bg-[rgb(var(--brand-yellow-rgb)/0.18)] text-[rgb(var(--brand-yellow-ink))] dark:text-[rgb(var(--brand-yellow-rgb))]',
+  cyan: 'bg-[rgb(var(--theme-raised-rgb))] text-[rgb(var(--theme-muted-rgb))]',
+  emerald: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  amber: 'bg-[rgb(var(--brand-yellow-rgb)/0.18)] text-[rgb(var(--brand-yellow-ink))] dark:text-[rgb(var(--brand-yellow-rgb))]',
+  slate: 'bg-[rgb(var(--theme-raised-rgb))] text-[rgb(var(--theme-muted-rgb))]',
 };
 
 export function StatCard({
@@ -32,7 +32,12 @@ export function StatCard({
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[rgb(var(--theme-muted-rgb))]">{label}</p>
           <p className="mt-2 font-display text-[2rem] font-bold leading-none text-[rgb(var(--theme-text-rgb))]">{value}</p>
         </div>
-        <span className={clsx('grid size-11 shrink-0 place-items-center rounded-xl border border-white/10', tones[tone])}>
+        <span
+          className={clsx(
+            'grid size-11 shrink-0 place-items-center rounded-xl border border-[rgb(var(--theme-border-rgb))]',
+            tones[tone],
+          )}
+        >
           <Icon className="size-5" aria-hidden />
         </span>
       </div>

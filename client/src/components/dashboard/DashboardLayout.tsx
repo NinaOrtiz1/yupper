@@ -61,7 +61,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                       clsx(
                         'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition',
                         isActive
-                          ? 'border border-[rgb(var(--brand-yellow-rgb)/0.3)] bg-[rgb(var(--brand-yellow-rgb)/0.12)] text-[rgb(var(--brand-yellow-rgb))] shadow-[0_12px_24px_-18px_rgba(255,199,44,0.8)]'
+                          ? 'border border-[rgb(var(--brand-yellow-rgb)/0.45)] bg-[rgb(var(--brand-yellow-rgb)/0.16)] text-[rgb(var(--brand-yellow-ink))] shadow-[0_12px_24px_-18px_rgba(15,23,42,0.25)] dark:text-[rgb(var(--brand-yellow-rgb))]'
                           : 'text-[rgb(var(--theme-muted-rgb))] hover:bg-[rgb(var(--theme-raised-rgb))] hover:text-[rgb(var(--theme-text-rgb))]',
                       )
                     }
@@ -184,7 +184,7 @@ export function DashboardLayout() {
                 <p className="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-[rgb(var(--theme-muted-rgb))]">
                   YUPPER · {roleLabels[user.role]}
                 </p>
-                <p className="truncate text-sm font-bold text-[rgb(var(--theme-text-rgb))]">{activeItem?.label ?? 'Panel'}</p>
+                <p className="truncate text-sm font-bold text-[rgb(var(--theme-text-rgb))]">{activeItem?.label ?? 'Panel principal'}</p>
               </div>
             </div>
 

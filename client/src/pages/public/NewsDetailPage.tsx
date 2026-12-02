@@ -269,7 +269,7 @@ export function NewsDetailPage() {
 
       <CtaBand
         title="Sé parte de las novedades de YUPPER."
-        description="Crea tu cuenta y accede a YUPPER Web para conocer la plataforma desde dentro."
+        description="Crea tu cuenta y explora las funciones disponibles en YUPPER."
         secondaryLabel="Explorar servicios"
         secondaryTo="/servicios"
       />

@@ -1,5 +1,6 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { ZodError } from 'zod';
+import { safeErrorDetails } from './safe-error';
 
 export class AppError extends Error {
   status: number;
@@ -57,7 +58,7 @@ export function errorHandler(
     return;
   }
 
-  console.error('[error]', err);
+  console.error('[error]', safeErrorDetails(err));
   res.status(500).json({
     error: { code: 'INTERNAL_ERROR', message: 'Ocurrió un error inesperado. Intenta de nuevo.' },
   });

@@ -37,7 +37,7 @@ export interface DashboardNavGroup {
 
 export const roleLabels: Record<Role, string> = {
   CUSTOMER: 'Cliente',
-  DRIVER: 'Conductor',
+  DRIVER: 'Repartidor',
   MERCHANT: 'Comercio',
   EDITOR: 'Editor',
   ADMIN: 'Administrador',
@@ -116,7 +116,7 @@ export function dashboardNav(role: Role): DashboardNavGroup[] {
   if (role === 'DRIVER') {
     return [
       {
-        label: 'Conductor',
+        label: 'Repartidor',
         items: [
           { label: 'Resumen', to: '/app/conductor', icon: LayoutDashboard, end: true },
           { label: 'Solicitudes', to: '/app/conductor/solicitudes', icon: Car },
@@ -148,7 +148,7 @@ export function dashboardNav(role: Role): DashboardNavGroup[] {
 
 export const roleFeature: Record<Role, { icon: LucideIcon; label: string; hint: string }> = {
   CUSTOMER: { icon: WalletCards, label: 'Experiencia de cliente', hint: 'Solicita servicios y sigue su estado.' },
-  DRIVER: { icon: Car, label: 'Panel de conductor', hint: 'Toma solicitudes y actualiza su avance.' },
+  DRIVER: { icon: Car, label: 'Panel de repartidor', hint: 'Gestiona solicitudes y actualiza su avance.' },
   MERCHANT: { icon: BadgeCheck, label: 'Panel de comercio', hint: 'Gestiona tu catálogo y pedidos.' },
   EDITOR: { icon: Settings2, label: 'Contenido YUPPER', hint: 'Administra servicios, categorías y novedades.' },
   ADMIN: { icon: ShieldCheck, label: 'Administración YUPPER', hint: 'Supervisa la operación de la plataforma.' },

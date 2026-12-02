@@ -13,8 +13,8 @@ import { appStoreReady } from '@/config/site';
 const steps = [
   {
     icon: MonitorSmartphone,
-    title: 'Usa YUPPER Web hoy',
-    text: 'La plataforma web ya está disponible y comparte la misma cuenta que tendrá la aplicación.',
+    title: 'Usa YUPPER desde el navegador',
+    text: 'La plataforma está disponible desde cualquier navegador.',
   },
   {
     icon: Bell,
@@ -38,7 +38,7 @@ const faqs = [
   {
     question: '¿Puedo usar YUPPER sin instalar la aplicación?',
     answer:
-      'Sí. YUPPER Web ofrece acceso desde el navegador a las funciones disponibles de la plataforma, sin necesidad de instalar la aplicación.',
+      'Sí. Puedes acceder desde el navegador a las funciones disponibles sin instalar una aplicación.',
   },
   {
     question: '¿El código QR ya funciona?',
@@ -49,7 +49,7 @@ const faqs = [
   {
     question: '¿La cuenta de la app será la misma que en la web?',
     answer:
-      'La plataforma está diseñada para compartir identidad y cuenta entre la aplicación móvil y YUPPER Web.',
+      'La plataforma está diseñada para compartir identidad y cuenta entre la experiencia web y la aplicación móvil.',
   },
 ];
 
@@ -60,18 +60,18 @@ export function DownloadPage() {
     <>
       <Seo
         title="Descargar — YUPPER"
-        description="Conoce el estado de la aplicación Android de YUPPER y accede a YUPPER Web desde cualquier dispositivo."
+        description="Conoce el estado de la aplicación móvil de YUPPER y accede desde cualquier navegador."
         path="/descargar"
       />
       <PageHero
         eyebrow="Descargar"
         title="YUPPER en tu teléfono y en la web."
-        description="La aplicación Android está en preparación. Mientras tanto, YUPPER Web permite acceder a la plataforma desde cualquier navegador."
+        description="Consulta el estado de la aplicación móvil. Mientras tanto, puedes acceder a YUPPER desde cualquier navegador."
         breadcrumbs={[{ label: 'Descargar' }]}
       >
         <div className="flex flex-wrap gap-3">
           <Link to="/app" className={buttonStyles({ variant: 'primary', size: 'md' })}>
-            Usar YUPPER Web <ArrowRight className="size-4" aria-hidden />
+            Usar YUPPER <ArrowRight className="size-4" aria-hidden />
           </Link>
           <Link to="/novedades" className={buttonStyles({ variant: 'outline', size: 'md' })}>
             Ver novedades
@@ -160,7 +160,7 @@ export function DownloadPage() {
               Sobre la descarga y la app.
             </h2>
             <p className="mt-3 text-sm leading-7 text-slate-500 dark:text-slate-400">
-              Respuestas claras sobre el estado de la aplicación móvil y el uso de YUPPER Web.
+              Respuestas claras sobre el estado de la aplicación móvil y el acceso desde el navegador.
             </p>
             <Link to="/preguntas-frecuentes" className={buttonStyles({ variant: 'outline', size: 'md', className: 'mt-6' })}>
               Ver todas las preguntas <ArrowRight className="size-4" aria-hidden />
@@ -174,8 +174,8 @@ export function DownloadPage() {
 
       <CtaBand
         title="Mientras llega la app, la web ya está lista."
-        description="Crea tu cuenta y accede a YUPPER Web desde cualquier dispositivo."
-        primaryLabel="Usar YUPPER Web"
+        description="Crea tu cuenta y accede a YUPPER desde cualquier dispositivo."
+        primaryLabel="Usar YUPPER"
         primaryTo="/app"
         secondaryLabel="Crear cuenta"
         secondaryTo="/crear-cuenta"

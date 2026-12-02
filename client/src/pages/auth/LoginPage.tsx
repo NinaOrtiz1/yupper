@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowRight, KeyRound, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
+import { ArrowRight, KeyRound, LockKeyhole, Mail } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { AuthCard, FormError, PasswordToggle } from '@/components/auth/AuthCard';
 import { Input } from '@/components/ui/Field';
@@ -25,17 +25,87 @@ const demoAccounts = [
   { role: 'Administrador', email: 'admin123@gmail.com', password: demoCredentials['admin123@gmail.com'] },
   { role: 'Editor', email: 'editor@yupper.local', password: demoCredentials['editor@yupper.local'] },
   { role: 'Cliente', email: 'customer@yupper.local', password: demoCredentials['customer@yupper.local'] },
-  { role: 'Conductor', email: 'driver@yupper.local', password: demoCredentials['driver@yupper.local'] },
+  { role: 'Repartidor', email: 'driver@yupper.local', password: demoCredentials['driver@yupper.local'] },
   { role: 'Comercio', email: 'merchant@yupper.local', password: demoCredentials['merchant@yupper.local'] },
 ];
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const { show } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const [showPassword, setShowPassword] = useState(false);
   const [formError, setFormError] = useState('');
+  const googleButton = useRef<HTMLDivElement>(null);
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+
+  const finishLogin = useCallback((user: Awaited<ReturnType<typeof login>>) => {
+    const state = location.state as { from?: string } | null;
+    const from = state?.from;
+    const destination = from && from.startsWith('/') && !from.startsWith('//') ? from : roleHome(user);
+    show({
+      title: `Bienvenido, ${user.firstName}`,
+      description: 'Sesión iniciada correctamente.',
+      tone: 'success',
+    });
+    navigate(destination, { replace: true });
+  }, [location.state, navigate, show]);
+
+  useEffect(() => {
+    if (!googleClientId || !googleButton.current) return;
+
+    let active = true;
+    const renderGoogleButton = () => {
+      if (!active || !window.google || !googleButton.current) return;
+      googleButton.current.replaceChildren();
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: (response) => {
+          if (!active || !response.credential) return;
+          setFormError('');
+          void loginWithGoogle(response.credential)
+            .then(finishLogin)
+            .catch((error: unknown) => {
+              setFormError(
+                error instanceof Error
+                  ? error.message
+                  : 'No fue posible iniciar sesión con Google. Intenta de nuevo.',
+              );
+            });
+        },
+        auto_select: false,
+        cancel_on_tap_outside: true,
+      });
+      window.google.accounts.id.renderButton(googleButton.current, {
+        theme: 'outline',
+        size: 'large',
+        width: Math.max(240, Math.floor(googleButton.current.getBoundingClientRect().width)),
+        text: 'signin_with',
+      });
+    };
+
+    if (window.google) {
+      renderGoogleButton();
+    } else {
+      let script = document.querySelector<HTMLScriptElement>('#yupper-google-identity');
+      if (!script) {
+        script = document.createElement('script');
+        script.id = 'yupper-google-identity';
+        script.src = 'https://accounts.google.com/gsi/client';
+        script.async = true;
+        script.defer = true;
+        document.head.appendChild(script);
+      }
+      script.addEventListener('load', renderGoogleButton);
+    }
+
+    return () => {
+      active = false;
+      const script = document.querySelector<HTMLScriptElement>('#yupper-google-identity');
+      script?.removeEventListener('load', renderGoogleButton);
+      googleButton.current?.replaceChildren();
+    };
+  }, [finishLogin, googleClientId, loginWithGoogle]);
 
   const {
     register,
@@ -52,15 +122,7 @@ export function LoginPage() {
     setFormError('');
     try {
       const user = await login(values.email, values.password);
-      const state = location.state as { from?: string } | null;
-      const from = state?.from;
-      const destination = from && from.startsWith('/') && !from.startsWith('//') ? from : roleHome(user);
-      show({
-        title: `Bienvenido, ${user.firstName}`,
-        description: 'Sesión iniciada correctamente.',
-        tone: 'success',
-      });
-      navigate(destination, { replace: true });
+      finishLogin(user);
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.details) {
@@ -86,7 +148,7 @@ export function LoginPage() {
 
   return (
     <>
-      <Seo title="Iniciar sesión — YUPPER" description="Accede a tu cuenta de YUPPER Web." noindex />
+      <Seo title="Iniciar sesión — YUPPER" description="Accede a tu cuenta de YUPPER desde el navegador." noindex />
       <AuthCard
         eyebrow="Acceso"
         title="Inicia sesión"
@@ -140,31 +202,20 @@ export function LoginPage() {
             Iniciar sesión <ArrowRight className="size-4" aria-hidden />
           </Button>
 
-          <button
-            type="button"
-            disabled
-            className="flex w-full items-center justify-center gap-2 rounded-control border border-slate-200 bg-white/60 px-4 py-3 text-sm font-semibold text-slate-500 opacity-75 shadow-sm dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
-            aria-label="Continuar con Google (pendiente de configuración)"
-          >
-            <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
-              <path
-                fill="#EA4335"
-                d="M12 10.2v3.9h5.5c-.2 1.5-1.8 4.4-5.5 4.4-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.2.8 4 1.5l2.7-2.7C16.8 3.1 14.7 2 12 2 6.5 2 2 6.5 2 12s4.5 10 10 10c5.8 0 9.6-4.1 9.6-9.8 0-.7-.1-1.2-.2-1.7H12Z"
-              />
-              <path fill="#34A853" d="M3.6 7.3l3.7 2.7c1-1.9 3-3.2 5.7-3.2 1.9 0 3.2.8 4 1.5l2.7-2.7C16.8 3.1 14.7 2 12 2 8.2 2 5 4.3 3.6 7.3Z"/>
-              <path fill="#FBBC05" d="M3.6 16.7A10 10 0 0 0 12 19.8c2.9 0 5.3-.9 7.1-2.6l-3.3-2.7c-.8.6-2 1-3.8 1-2.6 0-4.7-1.7-5.4-4.1l-3.3 2.7C2.2 14.2 2.6 15.6 3.6 16.7Z"/>
-              <path fill="#4285F4" d="M20.1 17.2c.7-1.1 1.1-2.4 1.1-3.2H12v4h5.5c-.2 1.3-.9 2.4-1.9 3.2l3.5 2.7a9.8 9.8 0 0 0 1-1.7l-1.1-.8Z"/>
-            </svg>
-            Continuar con Google
-          </button>
-
-          <p className="flex items-start gap-1.5 text-[11px] leading-5 text-slate-400">
-            <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-emerald-500" aria-hidden />
-            Google OAuth está pendiente de configuración en este entorno local. La autenticación real se habilitará cuando se añadan las credenciales del proyecto.
-          </p>
+          {googleClientId ? (
+            <div ref={googleButton} className="flex min-h-11 w-full justify-center" />
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="flex w-full items-center justify-center gap-2 rounded-control border border-slate-200 bg-white/60 px-4 py-3 text-sm font-semibold text-slate-500 opacity-75 shadow-sm dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+            >
+              Configura Google para habilitar este acceso
+            </button>
+          )}
         </form>
 
-        {(demoEnabled || import.meta.env.DEV) && (
+        {demoEnabled && (
           <details className="mt-6 rounded-xl border border-dashed border-slate-300 p-3 dark:border-white/15">
             <summary className="flex cursor-pointer items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400">
               <KeyRound className="size-3.5" aria-hidden /> Cuentas de demostración{demoEnabled ? ' (modo demo activo)' : ' (solo desarrollo)'}

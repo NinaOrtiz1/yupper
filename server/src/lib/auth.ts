@@ -41,8 +41,14 @@ export function verifySessionToken(token: string): SessionPayload {
 }
 
 export function setSessionCookie(res: Response, token: string): void {
-  const expiresInMs = 8 * 60 * 60 * 1000;
-  res.cookie(env.COOKIE_NAME, token, { ...cookieOptions, maxAge: expiresInMs });
+  const decoded = jwt.decode(token);
+  const expiresAt = typeof decoded === 'object' && decoded !== null ? decoded.exp : undefined;
+  const maxAge =
+    typeof expiresAt === 'number' ? Math.max(0, expiresAt * 1000 - Date.now()) : undefined;
+  res.cookie(env.COOKIE_NAME, token, {
+    ...cookieOptions,
+    ...(maxAge !== undefined ? { maxAge } : {}),
+  });
 }
 
 export function clearSessionCookie(res: Response): void {

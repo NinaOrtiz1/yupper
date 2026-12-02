@@ -33,7 +33,7 @@ export function RequestCard({
             <span className="font-mono text-xs font-bold text-navy-900 dark:text-white">{request.reference}</span>
             <StatusBadge status={request.status} />
             <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-              {typeLabels[request.type] ?? request.type}
+              {typeLabels[request.type] ?? 'Solicitud'}
             </span>
           </div>
           <h3 className="mt-2 font-display text-base font-semibold text-navy-900 dark:text-white">
@@ -86,7 +86,7 @@ export function RequestCard({
         {showDriver && request.driver && (
           <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
             <UserRound className="size-3.5 shrink-0" aria-hidden />
-            Conductor: {request.driver.firstName} {request.driver.lastName}
+            Repartidor: {request.driver.firstName} {request.driver.lastName}
           </p>
         )}
         <p className="flex items-center gap-1.5 text-xs text-slate-400">

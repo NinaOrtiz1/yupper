@@ -1,6 +1,8 @@
 import { Router } from 'express';
+import { OAuth2Client } from 'google-auth-library';
 import { z } from 'zod';
-import { prisma } from '../lib/prisma';
+import { databaseCollections, withTransaction } from '../db';
+import { newDocumentId, serializeDocument, timestamps, type UserDocument } from '../db/models';
 import {
   clearSessionCookie,
   createSessionToken,
@@ -17,8 +19,11 @@ import { slugify } from '../lib/utils';
 import { authLimiter } from '../middleware/security';
 import { requireAuth } from '../middleware/auth';
 import { ROLES } from '../lib/constants';
+import { isMailConfigured, sendPasswordResetEmail } from '../services/mail';
+import { env } from '../config/env';
 
 const router = Router();
+const googleClient = new OAuth2Client();
 
 const passwordSchema = z
   .string()
@@ -44,6 +49,10 @@ const registerSchema = z.object({
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email('Correo inválido.'),
   password: z.string().min(1, 'Ingresa tu contraseña.'),
+});
+
+const googleLoginSchema = z.object({
+  credential: z.string().min(20).max(8192),
 });
 
 const forgotSchema = z.object({
@@ -89,7 +98,8 @@ router.post(
       });
     }
 
-    const existing = await prisma.user.findUnique({ where: { email: data.email } });
+    const collections = await databaseCollections();
+    const existing = await collections.users.findOne({ email: data.email });
     if (existing) {
       throw new AppError(409, 'Ya existe una cuenta con este correo.', 'EMAIL_IN_USE');
     }
@@ -98,39 +108,50 @@ router.post(
     const baseSlug = slugify(data.businessName ?? `${data.firstName}-${data.lastName}`);
     let slug = baseSlug || `negocio-${Date.now()}`;
     let suffix = 1;
-    while (await prisma.merchant.findUnique({ where: { slug } })) {
+    while (await collections.merchants.findOne({ slug })) {
       slug = `${baseSlug}-${suffix++}`;
     }
 
-    const user = await prisma.$transaction(async (tx) => {
-      const created = await tx.user.create({
-        data: {
-          firstName: data.firstName,
-          lastName: data.lastName,
-          email: data.email,
-          phone: data.phone || null,
-          passwordHash,
-          role: data.role,
-          status: data.role === 'DRIVER' ? 'PENDING' : 'ACTIVE',
-        },
-      });
+    const user = await withTransaction(async (tx, session) => {
+      const created: UserDocument = {
+        _id: newDocumentId(),
+        firstName: data.firstName,
+        lastName: data.lastName,
+        email: data.email,
+        phone: data.phone || null,
+        passwordHash,
+        role: data.role,
+        status: data.role === 'DRIVER' ? 'PENDING' : 'ACTIVE',
+        avatarUrl: null,
+        isAvailable: false,
+        tokenVersion: 0,
+        lastLoginAt: null,
+        ...timestamps(),
+      };
+      await tx.users.insertOne(created, { session });
 
       if (data.role === 'MERCHANT') {
-        await tx.merchant.create({
-          data: {
-            ownerId: created.id,
+        const now = timestamps();
+        await tx.merchants.insertOne({
+            _id: newDocumentId(),
+            ownerId: created._id,
             name: data.businessName!,
             slug,
             category: data.businessCategory || 'General',
             status: 'PENDING',
             description: null,
-          },
-        });
+            address: null,
+            phone: null,
+            logoUrl: null,
+            coverUrl: null,
+            isOpen: false,
+            ...now,
+          }, { session });
       }
 
-      await tx.notification.create({
-        data: {
-          userId: created.id,
+      await tx.notifications.insertOne({
+          _id: newDocumentId(),
+          userId: created._id,
           title: 'Bienvenido a YUPPER',
           body:
             data.role === 'DRIVER'
@@ -139,29 +160,31 @@ router.post(
                 ? 'Tu cuenta fue creada. El perfil del comercio queda pendiente de revisión.'
                 : 'Tu cuenta fue creada correctamente. Explora las funciones disponibles en YUPPER Web.',
           type: 'SUCCESS',
-        },
-      });
+          link: null,
+          read: false,
+          ...timestamps(),
+        }, { session });
 
       return created;
     });
 
     await logActivity({
-      actorId: user.id,
+      actorId: user._id,
       action: 'REGISTER',
       entity: 'User',
-      entityId: user.id,
+      entityId: user._id,
       meta: { role: data.role },
       ip: req.ip,
     });
 
     const token = createSessionToken({
-      sub: user.id,
+      sub: user._id,
       role: user.role,
       tokenVersion: user.tokenVersion,
     });
     setSessionCookie(res, token);
 
-    res.status(201).json({ user: publicUser(user) });
+    res.status(201).json({ user: publicUser(serializeDocument(user)) });
   }),
 );
 
@@ -171,8 +194,9 @@ router.post(
   asyncHandler(async (req, res) => {
     const data = loginSchema.parse(req.body);
 
-    const user = await prisma.user.findUnique({ where: { email: data.email } });
-    const isValid = user
+    const collections = await databaseCollections();
+    const user = await collections.users.findOne({ email: data.email });
+    const isValid = user?.passwordHash
       ? await verifyPassword(data.password, user.passwordHash)
       : (await verifyPassword(data.password, dummyHash), false);
 
@@ -183,23 +207,161 @@ router.post(
       throw new AppError(403, 'Tu cuenta está suspendida. Contacta a soporte.', 'ACCOUNT_SUSPENDED');
     }
 
-    await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+    await collections.users.updateOne(
+      { _id: user._id },
+      { $set: { lastLoginAt: new Date(), updatedAt: new Date() } },
+    );
     await logActivity({
-      actorId: user.id,
+      actorId: user._id,
       action: 'LOGIN',
       entity: 'User',
-      entityId: user.id,
+      entityId: user._id,
       ip: req.ip,
     });
 
     const token = createSessionToken({
-      sub: user.id,
+      sub: user._id,
       role: user.role,
       tokenVersion: user.tokenVersion,
     });
     setSessionCookie(res, token);
 
-    res.json({ user: publicUser(user) });
+    res.json({ user: publicUser(serializeDocument(user)) });
+  }),
+);
+
+router.post(
+  '/google',
+  authLimiter,
+  asyncHandler(async (req, res) => {
+    const { credential } = googleLoginSchema.parse(req.body);
+    if (!env.GOOGLE_CLIENT_ID) {
+      throw new AppError(503, 'El inicio con Google no está configurado.', 'GOOGLE_NOT_CONFIGURED');
+    }
+
+    let payload;
+    try {
+      const ticket = await googleClient.verifyIdToken({
+        idToken: credential,
+        audience: env.GOOGLE_CLIENT_ID,
+      });
+      payload = ticket.getPayload();
+    } catch {
+      throw new AppError(401, 'La credencial de Google no es válida.', 'INVALID_GOOGLE_CREDENTIAL');
+    }
+
+    if (
+      !payload?.sub ||
+      !payload.email ||
+      payload.email_verified !== true ||
+      !payload.given_name ||
+      !payload.family_name
+    ) {
+      throw new AppError(401, 'Google no proporcionó un perfil verificado válido.', 'INVALID_GOOGLE_PROFILE');
+    }
+
+    const email = payload.email.trim().toLowerCase();
+    const collections = await databaseCollections();
+    let user = await collections.users.findOne({ googleSubject: payload.sub });
+    if (!user) {
+      const existing = await collections.users.findOne({ email });
+      if (existing?.googleSubject && existing.googleSubject !== payload.sub) {
+        throw new AppError(409, 'Esta cuenta ya está vinculada con otra cuenta de Google.', 'GOOGLE_ACCOUNT_LINKED');
+      }
+
+      if (existing) {
+        await collections.users.updateOne(
+          { _id: existing._id, email, $or: [{ googleSubject: { $exists: false } }, { googleSubject: null }] },
+          { $set: { googleSubject: payload.sub, updatedAt: new Date() } },
+        );
+        user = await collections.users.findOne({ _id: existing._id });
+      } else {
+        const [firstName, ...lastNameParts] = payload.name?.trim().split(/\s+/) ?? [];
+        const resolvedLastName = payload.family_name ?? lastNameParts.join(' ') ?? '';
+        const created: UserDocument = {
+          _id: newDocumentId(),
+          email,
+          passwordHash: null,
+          googleSubject: payload.sub,
+          firstName: payload.given_name ?? firstName ?? 'Usuario',
+          lastName: resolvedLastName || 'YUPPER',
+          phone: null,
+          role: 'CUSTOMER',
+          status: 'ACTIVE',
+          avatarUrl: payload.picture ?? null,
+          isAvailable: false,
+          tokenVersion: 0,
+          lastLoginAt: new Date(),
+          ...timestamps(),
+        };
+        try {
+          user = await withTransaction(async (tx, session) => {
+            await tx.users.insertOne(created, { session });
+            await tx.notifications.insertOne(
+              {
+                _id: newDocumentId(),
+                userId: created._id,
+                title: 'Bienvenido a YUPPER',
+                body: 'Tu cuenta de cliente fue creada con Google.',
+                type: 'SUCCESS',
+                link: null,
+                read: false,
+                ...timestamps(),
+              },
+              { session },
+            );
+            return created;
+          });
+        } catch (error) {
+          const mongoError = error as { code?: number };
+          if (mongoError.code !== 11000) throw error;
+          user = await collections.users.findOne({ $or: [{ googleSubject: payload.sub }, { email }] });
+          if (!user) throw error;
+          if (user.googleSubject && user.googleSubject !== payload.sub) {
+            throw new AppError(409, 'Esta cuenta ya está vinculada con otra cuenta de Google.', 'GOOGLE_ACCOUNT_LINKED');
+          }
+          if (!user.googleSubject) {
+            await collections.users.updateOne(
+              { _id: user._id, $or: [{ googleSubject: { $exists: false } }, { googleSubject: null }] },
+              { $set: { googleSubject: payload.sub, updatedAt: new Date() } },
+            );
+            user = await collections.users.findOne({ _id: user._id });
+          }
+        }
+      }
+    }
+
+    if (!user) throw new AppError(401, 'No fue posible verificar la cuenta de Google.', 'INVALID_GOOGLE_CREDENTIAL');
+    if (user.status === 'SUSPENDED') {
+      throw new AppError(403, 'Tu cuenta está suspendida. Contacta a soporte.', 'ACCOUNT_SUSPENDED');
+    }
+    if (user.googleSubject !== payload.sub) {
+      throw new AppError(409, 'No fue posible vincular de forma segura la cuenta de Google.', 'GOOGLE_ACCOUNT_LINKED');
+    }
+
+    const lastLoginAt = new Date();
+    await collections.users.updateOne(
+      { _id: user._id, googleSubject: payload.sub },
+      { $set: { lastLoginAt, updatedAt: lastLoginAt } },
+    );
+    await logActivity({
+      actorId: user._id,
+      action: 'LOGIN_GOOGLE',
+      entity: 'User',
+      entityId: user._id,
+      ip: req.ip,
+    });
+
+    setSessionCookie(
+      res,
+      createSessionToken({ sub: user._id, role: user.role, tokenVersion: user.tokenVersion }),
+    );
+    res.json({
+      user: publicUser({
+        ...serializeDocument(user),
+        lastLoginAt,
+      }),
+    });
   }),
 );
 
@@ -207,6 +369,10 @@ router.post(
   '/logout',
   requireAuth,
   asyncHandler(async (req, res) => {
+    await (await databaseCollections()).users.updateOne(
+      { _id: req.user!.id },
+      { $inc: { tokenVersion: 1 }, $set: { updatedAt: new Date() } },
+    );
     clearSessionCookie(res);
     await logActivity({
       actorId: req.user!.id,
@@ -223,11 +389,16 @@ router.get(
   '/me',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const user = await prisma.user.findUniqueOrThrow({
-      where: { id: req.user!.id },
-      include: { merchant: true },
+    const collections = await databaseCollections();
+    const user = await collections.users.findOne({ _id: req.user!.id });
+    if (!user) throw new AppError(401, 'La sesión ya no es válida.', 'UNAUTHENTICATED');
+    const merchant = await collections.merchants.findOne({ ownerId: user._id });
+    res.json({
+      user: {
+        ...publicUser(serializeDocument(user)),
+        merchant: merchant ? serializeDocument(merchant) : null,
+      },
     });
-    res.json({ user: { ...publicUser(user), merchant: user.merchant } });
   }),
 );
 
@@ -236,15 +407,18 @@ router.patch(
   requireAuth,
   asyncHandler(async (req, res) => {
     const data = profileSchema.parse(req.body);
-    const user = await prisma.user.update({
-      where: { id: req.user!.id },
-      data: {
-        ...(data.firstName !== undefined ? { firstName: data.firstName } : {}),
-        ...(data.lastName !== undefined ? { lastName: data.lastName } : {}),
-        ...(data.phone !== undefined ? { phone: data.phone || null } : {}),
-        ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl || null } : {}),
-      },
-    });
+    const collections = await databaseCollections();
+    const fields = {
+      ...(data.firstName !== undefined ? { firstName: data.firstName } : {}),
+      ...(data.lastName !== undefined ? { lastName: data.lastName } : {}),
+      ...(data.phone !== undefined ? { phone: data.phone || null } : {}),
+      ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl || null } : {}),
+      updatedAt: new Date(),
+    };
+    const result = await collections.users.updateOne({ _id: req.user!.id }, { $set: fields });
+    if (result.matchedCount === 0) throw new AppError(404, 'Usuario no encontrado.', 'NOT_FOUND');
+    const user = await collections.users.findOne({ _id: req.user!.id });
+    if (!user) throw new AppError(404, 'Usuario no encontrado.', 'NOT_FOUND');
     await logActivity({
       actorId: req.user!.id,
       action: 'UPDATE_PROFILE',
@@ -252,7 +426,7 @@ router.patch(
       entityId: req.user!.id,
       ip: req.ip,
     });
-    res.json({ user: publicUser(user) });
+    res.json({ user: publicUser(serializeDocument(user)) });
   }),
 );
 
@@ -261,26 +435,30 @@ router.patch(
   requireAuth,
   asyncHandler(async (req, res) => {
     const data = changePasswordSchema.parse(req.body);
-    const current = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id } });
-    if (!(await verifyPassword(data.currentPassword, current.passwordHash))) {
+    const collections = await databaseCollections();
+    const current = await collections.users.findOne({ _id: req.user!.id });
+    if (!current) throw new AppError(404, 'Usuario no encontrado.', 'NOT_FOUND');
+    if (!current.passwordHash || !(await verifyPassword(data.currentPassword, current.passwordHash))) {
       throw new AppError(400, 'La contraseña actual no es correcta.', 'INVALID_PASSWORD');
     }
     const passwordHash = await hashPassword(data.newPassword);
-    const updated = await prisma.user.update({
-      where: { id: current.id },
-      data: { passwordHash, tokenVersion: { increment: 1 } },
-    });
+    await collections.users.updateOne(
+      { _id: current._id },
+      { $set: { passwordHash, updatedAt: new Date() }, $inc: { tokenVersion: 1 } },
+    );
+    const updated = await collections.users.findOne({ _id: current._id });
+    if (!updated) throw new AppError(404, 'Usuario no encontrado.', 'NOT_FOUND');
     const token = createSessionToken({
-      sub: updated.id,
+      sub: updated._id,
       role: updated.role,
       tokenVersion: updated.tokenVersion,
     });
     setSessionCookie(res, token);
     await logActivity({
-      actorId: updated.id,
+      actorId: updated._id,
       action: 'CHANGE_PASSWORD',
       entity: 'User',
-      entityId: updated.id,
+      entityId: updated._id,
       ip: req.ip,
     });
     res.json({ ok: true });
@@ -292,28 +470,58 @@ router.post(
   authLimiter,
   asyncHandler(async (req, res) => {
     const data = forgotSchema.parse(req.body);
-    const user = await prisma.user.findUnique({ where: { email: data.email } });
+    if (env.isProd && !isMailConfigured()) {
+      throw new AppError(
+        503,
+        'La recuperación por correo no está configurada. Contacta al administrador.',
+        'EMAIL_NOT_CONFIGURED',
+      );
+    }
+
+    const collections = await databaseCollections();
+    const user = await collections.users.findOne({ email: data.email });
     let devToken: string | undefined;
 
     if (user && user.status !== 'SUSPENDED') {
       const token = randomToken(32);
-      devToken = token;
-      await prisma.passwordResetToken.updateMany({
-        where: { userId: user.id, usedAt: null },
-        data: { usedAt: new Date() },
+      const now = new Date();
+      await withTransaction(async (tx, session) => {
+        await tx.passwordResetTokens.updateMany(
+          { userId: user._id, usedAt: null },
+          { $set: { usedAt: now, updatedAt: now } },
+          { session },
+        );
+        await tx.passwordResetTokens.insertOne(
+          {
+            _id: newDocumentId(),
+            userId: user._id,
+            tokenHash: sha256(token),
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+            usedAt: null,
+            ...timestamps(),
+          },
+          { session },
+        );
       });
-      await prisma.passwordResetToken.create({
-        data: {
-          userId: user.id,
-          tokenHash: sha256(token),
-          expiresAt: new Date(Date.now() + 60 * 60 * 1000),
-        },
-      });
+      if (env.isProd) {
+        try {
+          await sendPasswordResetEmail(user.email, token);
+        } catch (error) {
+          await collections.passwordResetTokens.updateMany(
+            { tokenHash: sha256(token), usedAt: null },
+            { $set: { usedAt: new Date(), updatedAt: new Date() } },
+          );
+          throw error;
+        }
+      } else {
+        devToken = token;
+      }
+
       await logActivity({
-        actorId: user.id,
+        actorId: user._id,
         action: 'PASSWORD_RESET_REQUEST',
         entity: 'User',
-        entityId: user.id,
+        entityId: user._id,
         ip: req.ip,
       });
     }
@@ -338,26 +546,34 @@ router.post(
   asyncHandler(async (req, res) => {
     const data = resetSchema.parse(req.body);
     const tokenHash = sha256(data.token);
-    const record = await prisma.passwordResetToken.findUnique({
-      where: { tokenHash },
-      include: { user: true },
-    });
+    const collections = await databaseCollections();
+    const record = await collections.passwordResetTokens.findOne({ tokenHash });
+    const now = new Date();
 
-    if (!record || record.usedAt || record.expiresAt < new Date()) {
+    if (!record || record.usedAt || record.expiresAt <= now) {
       throw new AppError(400, 'El enlace de recuperación no es válido o expiró.', 'INVALID_RESET_TOKEN');
     }
 
     const passwordHash = await hashPassword(data.password);
-    await prisma.$transaction([
-      prisma.user.update({
-        where: { id: record.userId },
-        data: { passwordHash, tokenVersion: { increment: 1 } },
-      }),
-      prisma.passwordResetToken.update({
-        where: { id: record.id },
-        data: { usedAt: new Date() },
-      }),
-    ]);
+    await withTransaction(async (tx, session) => {
+      const consumed = await tx.passwordResetTokens.updateOne(
+        { _id: record._id, usedAt: null, expiresAt: { $gt: now } },
+        { $set: { usedAt: now, updatedAt: now } },
+        { session },
+      );
+      if (consumed.matchedCount !== 1) {
+        throw new AppError(400, 'El enlace de recuperación no es válido o expiró.', 'INVALID_RESET_TOKEN');
+      }
+
+      const updatedUser = await tx.users.updateOne(
+        { _id: record.userId },
+        { $set: { passwordHash, updatedAt: now }, $inc: { tokenVersion: 1 } },
+        { session },
+      );
+      if (updatedUser.matchedCount !== 1) {
+        throw new AppError(404, 'Usuario no encontrado.', 'NOT_FOUND');
+      }
+    });
 
     clearSessionCookie(res);
     await logActivity({

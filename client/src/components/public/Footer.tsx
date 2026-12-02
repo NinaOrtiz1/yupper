@@ -7,29 +7,19 @@ const columns = [
   {
     title: 'Plataforma',
     links: [
-      { label: 'YUPPER Customer', to: '/servicios/customer' },
-      { label: 'YUPPER Driver', to: '/servicios/driver' },
-      { label: 'YUPPER Merchant', to: '/servicios/merchant' },
-      { label: 'YUPPER Web', to: '/app' },
-      { label: 'Descargar aplicación', to: '/descargar' },
-    ],
-  },
-  {
-    title: 'Empresa',
-    links: [
-      { label: 'Nosotros', to: '/nosotros' },
+      { label: 'Cómo funciona', to: '/#como-funciona' },
+      { label: 'Crear cuenta', to: '/crear-cuenta' },
+      { label: 'Iniciar sesión', to: '/iniciar-sesion' },
       { label: 'Novedades', to: '/novedades' },
-      { label: 'Beneficios', to: '/#beneficios' },
-      { label: 'Preguntas frecuentes', to: '/preguntas-frecuentes' },
     ],
   },
   {
-    title: 'Soporte',
+    title: 'Ayuda',
     links: [
       { label: 'Centro de ayuda', to: '/ayuda' },
+      { label: 'Preguntas frecuentes', to: '/preguntas-frecuentes' },
       { label: 'Contacto', to: '/contacto' },
-      { label: 'Iniciar sesión', to: '/iniciar-sesion' },
-      { label: 'Crear cuenta', to: '/crear-cuenta' },
+      { label: 'Nosotros', to: '/nosotros' },
     ],
   },
   {
@@ -54,20 +44,19 @@ export function Footer() {
           <div className="max-w-md">
             <Logo variant="onDark" size="lg" />
             <p className="mt-5 text-sm leading-7 text-slate-400">
-              Un ecosistema digital que conecta clientes, conductores y comercios. Una identidad, tres
-              experiencias y una plataforma en evolución.
+              YUPPER reúne comercios, productos y solicitudes en una sola plataforma. Las opciones dependen
+              de lo que cada comercio tenga publicado y disponible.
             </p>
             <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-white/10 bg-white/5 p-3.5 text-xs text-slate-400">
-              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-cyan-300" aria-hidden />
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[rgb(var(--brand-yellow-rgb))]" aria-hidden />
               <p>
-                Sesiones protegidas y permisos verificados en el servidor. La verificación en dos pasos
-                está en preparación.
+                Las funciones disponibles dependen del rol asignado a cada cuenta.
               </p>
             </div>
             {email && (
               <a
                 href={`mailto:${email}`}
-                className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-white transition hover:text-coral-400"
+                className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-white transition hover:text-[rgb(var(--brand-yellow-rgb))]"
               >
                 <Mail className="size-4" aria-hidden /> {email}
               </a>
@@ -86,14 +75,10 @@ export function Footer() {
                   </a>
                 ))}
               </div>
-            ) : (
-              <p className="mt-4 text-[11px] text-slate-500">
-                Redes sociales oficiales pendientes de confirmación.
-              </p>
-            )}
+            ) : null}
           </div>
 
-          <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
             {columns.map((column) => (
               <div key={column.title}>
                 <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-white">{column.title}</h3>
@@ -115,11 +100,7 @@ export function Footer() {
         </div>
 
         <div className="mt-14 flex flex-col gap-4 border-t border-white/10 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {year} YUPPER. Plataforma digital en desarrollo.</p>
-          <p className="max-w-lg text-slate-500">
-            Contenido institucional, legal y de contacto pendiente de aprobación oficial. No se publican
-            direcciones, credenciales ni datos comerciales no confirmados.
-          </p>
+          <p>© {year} YUPPER. Una sola plataforma para tus pedidos.</p>
         </div>
       </div>
     </footer>

@@ -60,7 +60,7 @@ export function statusLabel(status: string): string {
     IN_DEVELOPMENT: 'En desarrollo',
     DISABLED: 'Deshabilitado',
   };
-  return labels[status] ?? status;
+  return labels[status] ?? 'Estado desconocido';
 }
 
 export function statusTone(status: string): 'neutral' | 'success' | 'warning' | 'danger' | 'info' {
@@ -75,11 +75,11 @@ export function humanRole(role: string): string {
   return (
     {
       CUSTOMER: 'Cliente',
-      DRIVER: 'Conductor',
+      DRIVER: 'Repartidor',
       MERCHANT: 'Comercio',
       EDITOR: 'Editor',
       ADMIN: 'Administrador',
-    }[role] ?? role
+    }[role] ?? 'Rol no reconocido'
   );
 }
 

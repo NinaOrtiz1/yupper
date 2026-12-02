@@ -68,37 +68,11 @@ export default {
       boxShadow: {
         soft: '0 18px 50px -30px rgba(37, 37, 37, 0.22)',
         card: '0 24px 70px -38px rgba(0, 0, 0, 0.3)',
-        glow: '0 0 0 1px rgba(255,199,44,.2), 0 25px 70px -30px rgba(255,199,44,.3)',
+        glow: '0 0 0 1px rgba(255,212,0,.2), 0 25px 70px -30px rgba(255,212,0,.3)',
       },
       backgroundImage: {
         'grid-soft':
           'linear-gradient(to right, rgba(148,163,184,.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,.12) 1px, transparent 1px)',
-      },
-      animation: {
-        float: 'float 7s ease-in-out infinite',
-        'float-slow': 'float 11s ease-in-out infinite',
-        shimmer: 'shimmer 2.2s linear infinite',
-        'fade-up': 'fadeUp .7s cubic-bezier(.22,1,.36,1) both',
-        'pulse-ring': 'pulseRing 2.8s ease-out infinite',
-      },
-      keyframes: {
-        float: {
-          '0%, 100%': { transform: 'translateY(0)' },
-          '50%': { transform: 'translateY(-14px)' },
-        },
-        shimmer: {
-          '0%': { backgroundPosition: '-700px 0' },
-          '100%': { backgroundPosition: '700px 0' },
-        },
-        fadeUp: {
-          '0%': { opacity: '0', transform: 'translateY(24px)' },
-          '100%': { opacity: '1', transform: 'translateY(0)' },
-        },
-        pulseRing: {
-          '0%': { transform: 'scale(.8)', opacity: '.55' },
-          '70%': { transform: 'scale(1.6)', opacity: '0' },
-          '100%': { opacity: '0' },
-        },
       },
     },
   },

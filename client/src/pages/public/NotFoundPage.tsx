@@ -33,14 +33,14 @@ export function NotFoundPage() {
               <h1 className="mt-5 font-display text-3xl font-bold text-white">Esta página no existe.</h1>
               <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-slate-300">
                 Es posible que el enlace haya cambiado o que el contenido ya no esté disponible. Puedes
-                volver al inicio o explorar los servicios de YUPPER.
+                volver al inicio o conocer cómo funciona YUPPER.
               </p>
               <div className="mt-7 flex flex-col justify-center gap-2 sm:flex-row">
                 <Link to="/" className={buttonStyles({ variant: 'primary', size: 'md' })}>
                   <ArrowLeft className="size-4" aria-hidden /> Volver al inicio
                 </Link>
-                <Link to="/servicios" className={buttonStyles({ variant: 'outline', size: 'md' })}>
-                  <Compass className="size-4" aria-hidden /> Explorar servicios
+                <Link to="/#como-funciona" className={buttonStyles({ variant: 'outline', size: 'md' })}>
+                  <Compass className="size-4" aria-hidden /> Cómo funciona
                 </Link>
               </div>
               <Link

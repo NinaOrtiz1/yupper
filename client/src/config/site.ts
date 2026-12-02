@@ -11,9 +11,9 @@ const defaultGooglePlayUrls = {
 
 export const siteConfig = {
   name: 'YUPPER',
-  tagline: 'Todo lo que necesitas, en un solo lugar.',
+  tagline: 'Tus pedidos y mandados, más fáciles.',
   description:
-    'YUPPER conecta clientes, conductores y comercios en un ecosistema digital. Descubre servicios, novedades y accede a YUPPER Web.',
+    'Consulta comercios y productos disponibles, y envía solicitudes desde una sola plataforma. Los mandados independientes aún no están disponibles.',
   url: clean(env.VITE_SITE_URL) || (typeof window !== 'undefined' ? window.location.origin : ''),
   googlePlayUrl: clean(env.VITE_GOOGLE_PLAY_URL) || defaultGooglePlayUrls.user,
   googlePlayDriverUrl: clean(env.VITE_GOOGLE_PLAY_DRIVER_URL) || defaultGooglePlayUrls.driver,
@@ -41,10 +41,6 @@ export const appStoreDriverReady = isValidHttpUrl(siteConfig.googlePlayDriverUrl
 
 export const publicNav = [
   { label: 'Inicio', to: '/' },
-  { label: '¿Qué es YUPPER?', to: '/#que-es-yupper' },
-  { label: 'Servicios', to: '/servicios' },
-  { label: 'Beneficios', to: '/#beneficios' },
-  { label: 'Nosotros', to: '/nosotros' },
-  { label: 'Novedades', to: '/novedades' },
-  { label: 'Descargar', to: '/descargar' },
+  { label: 'Cómo funciona', to: '/#como-funciona' },
+  { label: 'Ayuda', to: '/ayuda' },
 ] as const;

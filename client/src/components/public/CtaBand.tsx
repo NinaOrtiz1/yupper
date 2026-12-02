@@ -4,7 +4,7 @@ import { buttonStyles } from '@/components/ui/Button';
 
 export function CtaBand({
   title = 'Tu lugar en el ecosistema YUPPER comienza hoy.',
-  description = 'Crea tu cuenta como cliente, conductor o comercio y accede a YUPPER Web desde cualquier dispositivo.',
+  description = 'Crea tu cuenta como cliente, repartidor o comercio y accede a YUPPER desde cualquier dispositivo.',
   primaryLabel = 'Crear cuenta',
   primaryTo = '/crear-cuenta',
   secondaryLabel = 'Iniciar sesión',

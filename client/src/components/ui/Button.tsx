@@ -6,13 +6,13 @@ type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'subtl
 type Size = 'sm' | 'md' | 'lg';
 
 const base =
-  'relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-control font-semibold leading-none tracking-[-0.01em] shadow-[0_12px_24px_-18px_rgba(15,23,42,0.75)] transition-all duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC72C] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-55 disabled:saturate-50 dark:focus-visible:ring-offset-[#0B0D12]';
+  'relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-control font-semibold leading-none tracking-[-0.01em] shadow-[0_12px_24px_-18px_rgba(15,23,42,0.35)] transition-[color,background-color,border-color,box-shadow,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--brand-yellow-rgb))] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-55 disabled:saturate-50 dark:focus-visible:ring-offset-[#0B0D12]';
 
 const variants: Record<Variant, string> = {
   primary:
-    'bg-[rgb(var(--brand-yellow-rgb))] text-[rgb(var(--brand-black-rgb))] shadow-[0_20px_38px_-22px_rgba(255,199,44,0.85)] hover:-translate-y-0.5 hover:bg-[#f7c433] hover:shadow-[0_26px_42px_-20px_rgba(255,199,44,0.9)] active:translate-y-0 active:scale-[.985]',
+    'bg-[rgb(var(--brand-yellow-rgb))] text-[rgb(var(--brand-black-rgb))] shadow-[0_12px_24px_-16px_rgba(15,23,42,0.4)] hover:-translate-y-0.5 hover:bg-[var(--brand-yellow-dark)] hover:shadow-[0_16px_30px_-18px_rgba(15,23,42,0.45)] active:translate-y-0 active:scale-[.99]',
   secondary:
-    'border border-[rgb(var(--theme-border-rgb))] bg-[rgb(var(--theme-field-rgb))] text-[rgb(var(--theme-text-rgb))] shadow-[0_16px_32px_-20px_rgba(15,23,42,0.65)] hover:-translate-y-0.5 hover:border-[rgb(var(--brand-yellow-rgb)/0.7)] hover:bg-[rgb(var(--theme-raised-rgb))] active:translate-y-0 active:scale-[.985]',
+    'border border-[rgb(var(--theme-border-rgb))] bg-[rgb(var(--theme-field-rgb))] text-[rgb(var(--theme-text-rgb))] shadow-[0_12px_24px_-18px_rgba(15,23,42,0.35)] hover:-translate-y-0.5 hover:border-[rgb(var(--brand-yellow-rgb)/0.7)] hover:bg-[rgb(var(--theme-raised-rgb))] active:translate-y-0 active:scale-[.99]',
   outline:
     'border border-[rgb(var(--theme-border-rgb))] bg-transparent text-[rgb(var(--theme-text-rgb))] backdrop-blur-sm hover:-translate-y-0.5 hover:border-[rgb(var(--brand-yellow-rgb))] hover:bg-[rgb(var(--brand-yellow-rgb)/0.08)] hover:text-[rgb(var(--theme-text-rgb))] active:translate-y-0 active:scale-[.985]',
   ghost:

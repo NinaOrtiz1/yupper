@@ -19,6 +19,7 @@ interface ActivityLog {
 
 const actionLabels: Record<string, string> = {
   LOGIN: 'Inicio de sesión',
+  LOGIN_GOOGLE: 'Inicio de sesión con Google',
   LOGOUT: 'Cierre de sesión',
   REGISTER: 'Registro de cuenta',
   UPDATE_PROFILE: 'Actualización de perfil',
@@ -28,7 +29,7 @@ const actionLabels: Record<string, string> = {
   CREATE_REQUEST: 'Solicitud creada',
   CANCEL_REQUEST: 'Solicitud cancelada',
   CLAIM_REQUEST: 'Solicitud tomada',
-  DRIVER_UPDATE_REQUEST: 'Estado actualizado por conductor',
+  DRIVER_UPDATE_REQUEST: 'Estado actualizado por repartidor',
   MERCHANT_UPDATE_REQUEST: 'Estado actualizado por comercio',
   CREATE_PRODUCT: 'Producto creado',
   UPDATE_PRODUCT: 'Producto actualizado',
@@ -86,7 +87,7 @@ export function ActivityPage() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-navy-900 dark:text-white">
-                        {actionLabels[log.action] ?? log.action}
+                        {actionLabels[log.action] ?? 'Actividad de la cuenta'}
                       </p>
                       <p className="text-[11px] text-slate-400">
                         {log.entity}

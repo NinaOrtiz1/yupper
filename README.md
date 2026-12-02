@@ -5,24 +5,20 @@ Sitio oficial y plataforma web de YUPPER. Incluye páginas públicas, autenticac
 ## Stack
 
 - **Frontend:** React 19, TypeScript, Vite 6, Tailwind CSS 3.4, React Router 7, TanStack Query 5, React Hook Form + Zod, lucide-react.
-- **Backend:** Node.js, Express 4, TypeScript, Prisma 6, SQLite, JWT en cookie httpOnly, bcryptjs, Zod, Helmet, rate limiting y multer.
+- **Backend:** Node.js, Express 4, TypeScript, MongoDB Node.js Driver (runtime actual), Mongoose (preparación de migración aislada), JWT en cookie httpOnly, bcryptjs, Zod, Helmet, rate limiting y multer.
 - **Pruebas:** Vitest + Supertest en API; Vitest + Testing Library en cliente.
 
 ## Requisitos
 
 - Node.js 20 o superior.
 - npm 10 o superior.
+- Docker Desktop con Docker Compose para MongoDB local.
+- Docker Compose con MongoDB local en modo replica set. Producción utiliza Atlas por separado.
 
 ## Instalación
 
 ```bash
 npm install
-```
-
-Si Prisma no generó el cliente durante la instalación:
-
-```bash
-npm run db:generate
 ```
 
 ## Variables de entorno
@@ -48,50 +44,83 @@ Copy-Item client\.env.example client\.env
 | `NODE_ENV` | `development`, `test` o `production`. |
 | `PORT` | Puerto de la API. Por defecto `4000`. |
 | `CLIENT_URL` | Origen permitido del frontend. |
-| `DATABASE_URL` | Cadena de SQLite. Por defecto `file:./dev.db`. |
+| `MONGODB_URI` | En desarrollo, URI local `mongodb://127.0.0.1:27017/yupper_dev?replicaSet=rs0`. No se acepta Atlas ni otro host externo. |
+| `MONGODB_DATABASE` | Obligatoria y fijada por entorno: `yupper_dev` en development, `yupper` en production y `yupper_test` en test. |
+| `MONGODB_USERNAME`, `MONGODB_PASSWORD`, `MONGODB_CLUSTER` | Solo production: credenciales inyectadas por el entorno o gestor de secretos. No se combinan con `MONGODB_URI`. El cluster permitido es `yuppermcv.qsmzahg.mongodb.net`; no imprimir ni guardar credenciales en archivos rastreados. |
 | `JWT_SECRET` | Secreto largo y aleatorio. **Obligatorio cambiarlo en producción.** |
 | `JWT_EXPIRES_IN` | Duración de la sesión. Por defecto `8h`. |
 | `COOKIE_NAME` | Nombre de la cookie de sesión. |
-| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Correo y contraseña temporal del administrador de desarrollo. |
-| `SEED_EDITOR_EMAIL` / `SEED_EDITOR_PASSWORD` | Correo y contraseña temporal del editor de desarrollo. |
-| `SEED_CUSTOMER_EMAIL` / `SEED_CUSTOMER_PASSWORD` | Correo y contraseña temporal del cliente de desarrollo. |
-| `SEED_DRIVER_EMAIL` / `SEED_DRIVER_PASSWORD` | Correo y contraseña temporal del conductor de desarrollo. |
-| `SEED_MERCHANT_EMAIL` / `SEED_MERCHANT_PASSWORD` | Correo y contraseña temporal del comercio de desarrollo. |
-| `SMTP_*`, `MAIL_FROM` | Configuración de correo saliente. Opcional en desarrollo. |
+| `GOOGLE_CLIENT_ID` | ID de cliente OAuth de Google; requerido para habilitar el inicio de sesión con Google. |
+| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Credenciales explícitas para crear el primer administrador; nunca hay valores predeterminados. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Configuración del envío de recuperación de contraseña. |
 
 ### Frontend (`client/.env`)
 
 | Variable | Descripción |
 | --- | --- |
 | `VITE_API_URL` | Ruta base de la API. Por defecto `/api`. |
-| `VITE_DEMO_MODE` | Activa el modo visual de demostración para Vercel sin backend. Vale `true` para una demo pública. |
+| `VITE_DEMO_MODE` | Modo de demostración local opcional. Solo se habilita en desarrollo; las compilaciones de producción siempre consumen la API. |
+| `VITE_GOOGLE_CLIENT_ID` | El mismo ID de cliente OAuth configurado en `GOOGLE_CLIENT_ID`; habilita el botón oficial de Google Identity Services. |
 | `VITE_SITE_URL` | URL pública del sitio. |
 | `VITE_GOOGLE_PLAY_URL` | Enlace real a Google Play. Si está vacío, la app se muestra como “próximamente” y no se genera QR. |
 | `VITE_SUPPORT_EMAIL` / `VITE_CONTACT_EMAIL` | Correos de soporte y contacto. |
 | `VITE_INSTAGRAM_URL`, `VITE_FACEBOOK_URL`, `VITE_X_URL` | Redes sociales. Solo se muestran si tienen una URL válida. |
 
-## Base de datos
+## Base de datos MongoDB
+
+### MongoDB local con Docker
+
+Inicia el replica set local requerido por las transacciones:
+
+```powershell
+docker compose up -d mongo
+```
+
+La instancia publica MongoDB solo en `127.0.0.1:27017` y conserva los datos en el volumen `yupper-mongo-data`. Development acepta únicamente loopback:27017 y la base `yupper_dev`; rechaza `mongodb+srv` y hosts externos. Producción acepta únicamente Atlas mediante `mongodb+srv`, el host autorizado y la base `yupper`.
+
+Para detener el contenedor sin borrar datos:
+
+```powershell
+docker compose down
+```
 
 ```bash
-npm run db:migrate
+npm run db:setup
 npm run db:seed
 ```
 
-Esto crea `server/prisma/dev.db` y carga datos de demostración.
+Ejecuta estos comandos solo en development después de iniciar el contenedor. `db:setup` es la operación explícita que crea o actualiza las doce colecciones, validadores JSON Schema e índices; el arranque normal de la API solo conecta y comprueba el replica set. `db:seed` crea únicamente el administrador inicial y está bloqueado fuera de development. La API y las pruebas no inicializan Atlas automáticamente.
 
-Para reiniciar la base de datos:
+El aprovisionamiento de production requiere aprobación adicional mediante la variable de entorno `YUPPER_ALLOW_PRODUCTION_DB_PROVISIONING=true` y el argumento `--confirm-production-yupper-ddl`. No habilites estas opciones ni ejecutes `db:setup` contra production sin autorización, respaldo y ventana de mantenimiento.
 
-```bash
-npm run db:reset
+### Transición preparada a Mongoose
+
+La API en ejecución todavía usa el driver nativo y conserva IDs UUID de texto. Se añadieron esquemas de preparación con `ObjectId` y una conversión que mantiene el ID anterior en `legacyId`, lista para ensayarse contra una copia aislada. No se conectan las rutas a estos modelos, no se escriben colecciones de staging y no se cambia Atlas. La conversión de producción queda bloqueada hasta implementar y probar el flujo completo de respaldo, comparación de relaciones, reversión y aprobación del corte.
+
+El seed crea únicamente el administrador inicial y requiere `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD`; no genera usuarios o comercios de demostración. No hay un comando para borrar la base remota.
+
+### Migrar datos SQLite existentes
+
+Si hay datos locales previos, la migración crea primero un respaldo SQLite, valida la integridad de origen y respaldo, conserva IDs, hashes y relaciones, importa en MongoDB dentro de una transacción y compara los conteos de las doce colecciones. El destino debe estar vacío. El archivo de origen nunca se elimina. El comando está restringido a development y no se puede usar contra Atlas.
+
+```powershell
+npm run db:migrate:sqlite
 ```
 
-Abrir Prisma Studio:
+Se toma `server/prisma/dev.db` como fuente por defecto; se puede proporcionar otra ruta. Los respaldos se guardan en `server/backups/`.
+
+### Inicio con Google
+
+Configura un cliente OAuth para aplicación web en Google Cloud Console. Autoriza los orígenes web del frontend y coloca el mismo Client ID en `GOOGLE_CLIENT_ID` en el backend y `VITE_GOOGLE_CLIENT_ID` en el frontend. El backend verifica la firma, audiencia y correo verificado del ID token; crea las cuentas nuevas como `CUSTOMER`, conserva el rol de una cuenta existente y nunca eleva permisos a partir del perfil de Google. Sin esas credenciales el botón queda inactivo y el servidor responde explícitamente que falta configuración.
+
+## Desarrollo y pruebas MongoDB
 
 ```bash
-npm run db:studio
+npm run dev
+npm test
 ```
 
-## Desarrollo
+Las pruebas API levantan un replica set de MongoDB temporal y aislado; MongoMemoryServer descarga los binarios oficiales si aún no están disponibles en caché.
 
 ```bash
 npm run dev
@@ -99,7 +128,7 @@ npm run dev
 
 - Web: `http://localhost:5173`
 - API: `http://localhost:4000`
-- Health check: `http://localhost:4000/api/public/health`
+- Health checks: `http://localhost:4000/health` y `http://localhost:4000/api/public/health`
 
 También puedes iniciar cada parte por separado:
 
@@ -108,37 +137,17 @@ npm run dev:server
 npm run dev:client
 ```
 
-## Cuentas de demostración
+## Administrador inicial
 
-Solo existen en desarrollo y después de ejecutar `npm run db:seed`.
-
-Las contraseñas se definen en `server/.env` con variables temporales y seguras. No se almacenan ni se exponen en el repositorio, la interfaz ni los logs.
-
-| Rol | Correo |
-| --- | --- |
-| Administrador | `admin123@gmail.com` |
-| Editor | `editor@yupper.local` |
-| Cliente | `customer@yupper.local` |
-| Conductor | `driver@yupper.local` |
-| Comercio | `merchant@yupper.local` |
-
-### Configuración local de contraseñas temporales
+Para habilitar la administración en una base de datos nueva, copia `server/.env.example`, define en `server/.env` el correo del administrador que tú controlas y una contraseña única de al menos 12 caracteres, luego ejecuta:
 
 ```bash
-copy server\.env.example server\.env
+npm run db:seed
 ```
 
-Luego edita `server/.env` y define valores seguros para:
+El seed no cambia cuentas existentes ni genera usuarios o comercios de demostración. Las cuentas de cliente, conductor y comercio se crean mediante el formulario de registro; el rol de editor o administrador solo lo asigna un administrador autorizado.
 
-```env
-SEED_ADMIN_PASSWORD=CAMBIAR_PASSWORD_ADMIN_LOCAL
-SEED_EDITOR_PASSWORD=CAMBIAR_PASSWORD_EDITOR_LOCAL
-SEED_CUSTOMER_PASSWORD=CAMBIAR_PASSWORD_CLIENTE_LOCAL
-SEED_DRIVER_PASSWORD=CAMBIAR_PASSWORD_CONDUCTOR_LOCAL
-SEED_MERCHANT_PASSWORD=CAMBIAR_PASSWORD_COMERCIO_LOCAL
-```
-
-El seed valida que esas variables existan y no se ejecuta en `NODE_ENV=production`.
+En desarrollo, la recuperación muestra el token únicamente para pruebas locales. En producción, configura SMTP para que el enlace de recuperación se envíe por correo; si SMTP no está configurado, la API responde con un error explícito.
 
 ## Rutas principales
 
@@ -234,6 +243,7 @@ En el proyecto de Vercel para la web:
 ```env
 VITE_API_URL=https://api-tu-dominio.com
 VITE_SITE_URL=https://tu-dominio.vercel.app
+VITE_GOOGLE_CLIENT_ID=
 VITE_GOOGLE_PLAY_URL=
 VITE_SUPPORT_EMAIL=
 VITE_CONTACT_EMAIL=
@@ -246,14 +256,12 @@ VITE_X_URL=
 
 ### Backend y base de datos en producción
 
-La API Express actual no debe desplegarse en SQLite local ni usar almacenamiento temporal. Para producción se recomienda:
-
-1. Desplegar el backend en un servicio independiente (por ejemplo, Render, Railway, VPS, Azure, Neon/Postgres, Supabase o Vercel Functions/Serverless si lo adaptas).
-2. Mantener Prisma con una base de datos persistente, preferentemente PostgreSQL o MySQL.
-3. Configurar `DATABASE_URL` con la base de datos del entorno productivo.
-4. Ejecutar migraciones con cuidado y solo en el backend de producción, nunca con `db:reset` ni en entornos no controlados.
-5. Mantener `JWT_SECRET`, `COOKIE_NAME`, `CLIENT_URL`, `SMTP_*` y demás secretos fuera del repositorio.
-6. Para frontends en Vercel y backend en otro dominio, las cookies deben operarse con `SameSite=None; Secure` en producción. El código ya está preparado para ello al detectar `NODE_ENV=production`.
+1. Desplegar el backend en un servicio independiente con `NODE_ENV=production`.
+2. Inyectar desde el entorno de despliegue o gestor de secretos las variables `MONGODB_USERNAME`, `MONGODB_PASSWORD`, `MONGODB_CLUSTER=yuppermcv.qsmzahg.mongodb.net` y `MONGODB_DATABASE=yupper` (o una `MONGODB_URI` SRV equivalente). Production no carga `server/.env`.
+3. La configuración rechaza otros hosts, bases de datos, conexiones `mongodb://` y opciones que deshabiliten TLS. Mantener `JWT_SECRET`, `COOKIE_NAME`, `CLIENT_URL`, `SMTP_*` y demás secretos fuera del repositorio y de los logs.
+4. El arranque normal no crea colecciones, cambia validadores ni crea índices. Aprovisiona explícitamente con el comando protegido solo después de aprobarlo y preparar respaldo/recuperación.
+5. El seed y la migración SQLite están bloqueados en production.
+5. Para frontend y backend en dominios distintos, las cookies requieren `SameSite=None; Secure` y CORS con credenciales.
 
 ### Conectar GitHub con Vercel
 
@@ -271,7 +279,7 @@ Si el backend se despliega por separado:
 
 - frontend: Vercel
 - backend: servicio externo con Node.js + Express
-- base de datos: PostgreSQL/MySQL persistente
+- base de datos: MongoDB persistente configurada para el entorno
 - conexión: `VITE_API_URL` apuntando al dominio del backend
 - cookies: `credentials: 'include'` funciona solo si backend y frontend comparten dominio o se configuran CORS/`SameSite`/`Secure` correctamente para producción
 
@@ -296,7 +304,7 @@ npm test
 npm run build
 ```
 
-Las pruebas del servidor usan una base SQLite separada (`server/prisma/test.db`).
+Las pruebas de cliente se ejecutan con Vitest y Testing Library.
 
 ## Estructura
 
@@ -311,8 +319,8 @@ yupper/
 │     ├─ lib/              # API, tipos, formato y navegación
 │     ├─ pages/            # Públicas, auth y paneles por rol
 │     └─ test/             # Configuración y pruebas
-├─ server/                 # API Express + Prisma
-│  ├─ prisma/              # Schema, migraciones y seed
+├─ server/                 # API Express + MongoDB
+│  ├─ scripts/             # Preparación, migración SQLite y seed
 │  ├─ src/
 │  │  ├─ lib/              # Auth, HTTP, auditoría y utilidades
 │  │  ├─ middleware/       # Seguridad y autorización
@@ -323,8 +331,8 @@ yupper/
 
 ## Notas de producción
 
-- Cambiar `JWT_SECRET`, credenciales de seed y base de datos.
-- Configurar SMTP para recuperación de contraseña real.
+- Generar un `JWT_SECRET` aleatorio y definir credenciales propias para el administrador inicial.
+- Configurar SMTP para la recuperación de contraseñas.
 - Configurar `VITE_SITE_URL`, `VITE_GOOGLE_PLAY_URL` y correos/redes reales.
 - Usar HTTPS y una base de datos administrada si corresponde.
 - Actualizar el placeholder de dominio en `client/public/robots.txt` y `client/public/sitemap.xml`.

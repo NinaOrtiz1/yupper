@@ -11,11 +11,10 @@ export function Spinner({ className, label = 'Cargando' }: { className?: string;
   );
 }
 
-export function PageLoader({ label = 'Cargando YUPPER Web…' }: { label?: string }) {
+export function PageLoader({ label = 'Cargando YUPPER…' }: { label?: string }) {
   return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4" role="status">
-      <div className="relative grid size-14 place-items-center rounded-2xl bg-navy-900 text-white shadow-glow dark:bg-white dark:text-navy-900">
-        <span className="absolute inset-0 rounded-2xl bg-coral-500/40 animate-pulse-ring" aria-hidden />
+      <div className="grid size-14 place-items-center rounded-2xl bg-[rgb(var(--brand-yellow-rgb))] text-black shadow-soft">
         <Loader2 className="size-6 animate-spin" aria-hidden />
       </div>
       <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{label}</p>

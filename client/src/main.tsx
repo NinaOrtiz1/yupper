@@ -22,7 +22,7 @@ const queryClient = new QueryClient({
 const root = document.getElementById('root');
 
 if (!root) {
-  throw new Error('No se encontró el elemento #root para montar YUPPER Web.');
+  throw new Error('No se encontró el elemento #root para iniciar YUPPER.');
 }
 
 createRoot(root).render(

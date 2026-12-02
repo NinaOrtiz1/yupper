@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,23 +19,27 @@ import { Badge } from '@/components/ui/Badge';
 import { buttonStyles } from '@/components/ui/Button';
 import { useServices } from '@/hooks/usePublicData';
 import { appStoreReady } from '@/config/site';
+import { ErrorState, PageLoader } from '@/components/ui/Feedback';
 import { NotFoundPage } from './NotFoundPage';
 
 const visuals: Record<string, string> = {
   customer: '/assets/images/illustration-2.png',
   driver: '/assets/images/car.png',
   merchant: '/assets/images/restaurant.png',
+  delivery: '/assets/images/delivery.svg',
+  food: '/assets/images/food.png',
+  fleet: '/assets/images/rent.png',
 };
 
 const stepMap: Record<string, { title: string; text: string }[]> = {
   customer: [
     { title: 'Crea tu cuenta', text: 'Regístrate con el rol de cliente desde el formulario público.' },
-    { title: 'Inicia sesión', text: 'Accede a YUPPER Web con tu correo y contraseña.' },
+    { title: 'Inicia sesión', text: 'Accede a YUPPER con tu correo y contraseña.' },
     { title: 'Explora y solicita', text: 'Consulta comercios y envía solicitudes desde tu panel.' },
     { title: 'Da seguimiento', text: 'Revisa estados, historial y notificaciones en tu cuenta.' },
   ],
   driver: [
-    { title: 'Regístrate', text: 'Crea una cuenta con el rol de conductor.' },
+    { title: 'Regístrate', text: 'Crea una cuenta con el rol de repartidor.' },
     { title: 'Accede al panel', text: 'Inicia sesión y revisa tu estado de disponibilidad.' },
     { title: 'Gestiona servicios', text: 'Consulta solicitudes disponibles o asignadas.' },
     { title: 'Actualiza el estado', text: 'Registra el avance de cada servicio desde el panel.' },
@@ -55,17 +59,28 @@ function featureParts(feature: string) {
 
 export function ServiceDetailPage() {
   const { slug } = useParams();
-  const { services } = useServices();
+  const { services, isLoading, isError, refetch } = useServices();
   const service = services.find((item) => item.slug === slug);
 
+  if (isLoading) return <PageLoader />;
+  if (isError) {
+    return (
+      <div className="container-page section-pad">
+        <ErrorState title="No pudimos cargar este servicio" onRetry={() => { void refetch(); }} />
+      </div>
+    );
+  }
   if (!service) return <NotFoundPage />;
 
   const pending = service.features.filter((feature) => featureParts(feature).upcoming);
   const available = service.features.filter((feature) => !featureParts(feature).upcoming);
-  const steps = stepMap[service.slug] ?? stepMap.customer;
+  const steps = stepMap[service.slug];
   const related = services.filter((item) => item.id !== service.id).slice(0, 2);
-  const isComingSoon = service.status === 'COMING_SOON';
-  const image = visuals[service.slug] ?? '/assets/images/illustration-1.png';
+  const image = visuals[service.slug];
+
+  if (service.status !== 'ACTIVE') {
+    return <Navigate to={`/servicios/proximamente/${service.slug}`} replace />;
+  }
 
   return (
     <>
@@ -91,24 +106,20 @@ export function ServiceDetailPage() {
                 <span className="grid size-12 place-items-center rounded-2xl border border-white/15 bg-white/10 text-cyan-300">
                   <ServiceIcon name={service.icon ?? service.slug} className="size-6" />
                 </span>
-                {isComingSoon ? (
-                  <Badge tone="warning">Próximamente</Badge>
-                ) : (
-                  <Badge tone="success" dot>
-                    Disponible en YUPPER Web
-                  </Badge>
-                )}
+                <Badge tone="success" dot>
+                  Disponible en YUPPER
+                </Badge>
                 <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
                   Ecosistema YUPPER
                 </span>
               </div>
               <h1 className="mt-5 font-display text-4xl font-bold leading-[1.05] sm:text-5xl">
-                {service.name}
+                {service.slug === 'delivery' ? 'YUPPER' : service.name}
               </h1>
               <p className="mt-5 max-w-xl text-base leading-7 text-slate-300">{service.description}</p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link to="/app" className={buttonStyles({ variant: 'primary', size: 'md' })}>
-                  Usar YUPPER Web <ArrowRight className="size-4" aria-hidden />
+                  Usar YUPPER <ArrowRight className="size-4" aria-hidden />
                 </Link>
                 <Link to="/contacto" className={buttonStyles({ variant: 'outline', size: 'md' })}>
                   Consultar disponibilidad
@@ -118,11 +129,21 @@ export function ServiceDetailPage() {
 
             <div className="relative">
               <div className="overflow-hidden rounded-3xl border border-white/15 bg-white/5 p-2 shadow-2xl backdrop-blur">
-                <img
-                  src={image}
-                  alt={`Representación visual de ${service.name}`}
-                  className="aspect-[4/3] w-full rounded-2xl object-cover"
-                />
+                {image ? (
+                  <img
+                    src={image}
+                    alt={`Ilustración de ${service.name}`}
+                    className={`aspect-[4/3] w-full rounded-2xl ${
+                      service.slug === 'delivery'
+                        ? 'bg-neutral-900 object-contain p-8 brightness-0 invert'
+                        : 'object-cover'
+                    }`}
+                  />
+                ) : (
+                  <div className="grid aspect-[4/3] place-items-center rounded-2xl bg-neutral-900 text-[rgb(var(--brand-yellow-rgb))]">
+                    <ServiceIcon name={service.icon ?? service.slug} className="size-16" />
+                  </div>
+                )}
               </div>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <div className="glass-card">
@@ -203,25 +224,27 @@ export function ServiceDetailPage() {
               </Reveal>
             </div>
 
-            <Reveal delay={100}>
-              <div className="mt-14">
-                <SectionHeading eyebrow="Cómo funciona" title="Un flujo simple, paso a paso." />
-                <ol className="mt-8 grid gap-4 sm:grid-cols-2">
-                  {steps.map((step, index) => (
-                    <li
-                      key={step.title}
-                      className="relative rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-ink-800"
-                    >
-                      <span className="grid size-8 place-items-center rounded-full bg-navy-900 text-xs font-bold text-white dark:bg-white dark:text-navy-900">
-                        {index + 1}
-                      </span>
-                      <h3 className="mt-3 text-sm font-bold text-navy-900 dark:text-white">{step.title}</h3>
-                      <p className="mt-1.5 text-sm leading-6 text-slate-500 dark:text-slate-400">{step.text}</p>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            </Reveal>
+            {steps && (
+              <Reveal delay={100}>
+                <div className="mt-14">
+                  <SectionHeading eyebrow="Cómo funciona" title="Un flujo simple, paso a paso." />
+                  <ol className="mt-8 grid gap-4 sm:grid-cols-2">
+                    {steps.map((step, index) => (
+                      <li
+                        key={step.title}
+                        className="relative rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-ink-800"
+                      >
+                        <span className="grid size-8 place-items-center rounded-full bg-navy-900 text-xs font-bold text-white dark:bg-white dark:text-navy-900">
+                          {index + 1}
+                        </span>
+                        <h3 className="mt-3 text-sm font-bold text-navy-900 dark:text-white">{step.title}</h3>
+                        <p className="mt-1.5 text-sm leading-6 text-slate-500 dark:text-slate-400">{step.text}</p>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </Reveal>
+            )}
           </div>
 
           <aside className="space-y-4 lg:sticky lg:top-28 lg:self-start">
@@ -234,18 +257,14 @@ export function ServiceDetailPage() {
                 <dl className="mt-4 space-y-3 text-sm">
                   <div className="flex items-center justify-between gap-3">
                     <dt className="text-slate-500">Acceso</dt>
-                    <dd className="font-semibold text-navy-900 dark:text-white">YUPPER Web</dd>
+                    <dd className="font-semibold text-navy-900 dark:text-white">YUPPER</dd>
                   </div>
                   <div className="flex items-center justify-between gap-3">
                     <dt className="text-slate-500">Estado</dt>
                     <dd>
-                      {isComingSoon ? (
-                        <Badge tone="warning">Próximamente</Badge>
-                      ) : (
-                        <Badge tone="success" dot>
-                          Disponible
-                        </Badge>
-                      )}
+                      <Badge tone="success" dot>
+                        Disponible
+                      </Badge>
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-3">
@@ -312,24 +331,47 @@ export function ServiceDetailPage() {
             />
           </Reveal>
           <div className="mt-8 grid gap-4 sm:grid-cols-2">
-            {related.map((item) => (
-              <Link
-                key={item.id}
-                to={`/servicios/${item.slug}`}
-                className="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 transition hover:-translate-y-0.5 hover:border-coral-200 hover:shadow-card dark:border-white/10 dark:bg-ink-800 dark:hover:border-coral-500/30"
-              >
-                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-navy-50 text-navy-700 dark:bg-white/5 dark:text-cyan-300">
-                  <ServiceIcon name={item.icon ?? item.slug} className="size-5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold text-navy-900 dark:text-white">{item.name}</span>
-                  <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">
-                    {item.shortDescription}
+            {related.map((item) => {
+              const content = (
+                <>
+                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[rgb(var(--theme-raised-rgb))] text-[rgb(var(--brand-yellow-ink))] dark:text-[rgb(var(--brand-yellow-rgb))]">
+                    <ServiceIcon name={item.icon ?? item.slug} className="size-5" />
                   </span>
-                </span>
-                <ArrowRight className="size-4 text-slate-300 transition group-hover:translate-x-1 group-hover:text-coral-500" aria-hidden />
-              </Link>
-            ))}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold text-navy-900 dark:text-white">{item.name}</span>
+                    <span className="mt-0.5 block truncate text-sm text-slate-500 dark:text-slate-400">
+                      {item.shortDescription}
+                    </span>
+                  </span>
+                  {item.status === 'ACTIVE' ? (
+                    <ArrowRight className="size-4 text-slate-400" aria-hidden />
+                  ) : (
+                    <Badge tone={item.status === 'IN_DEVELOPMENT' ? 'warning' : 'neutral'}>
+                      {item.status === 'IN_DEVELOPMENT' ? 'En desarrollo' : 'Próximamente'}
+                    </Badge>
+                  )}
+                </>
+              );
+              const cardClass =
+                'flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-ink-800';
+
+              return (
+                <Reveal key={item.id}>
+                  {item.status === 'ACTIVE' ? (
+                    <Link
+                      to={`/servicios/${item.slug}`}
+                      className={`${cardClass} transition hover:-translate-y-0.5 hover:border-[rgb(var(--brand-yellow-rgb))] hover:shadow-card`}
+                    >
+                      {content}
+                    </Link>
+                  ) : (
+                    <div className={`${cardClass} cursor-not-allowed`} aria-disabled="true">
+                      {content}
+                    </div>
+                  )}
+                </Reveal>
+              );
+            })}
           </div>
           <p className="mt-8 text-center text-xs text-slate-400">
             Aplicación Android: {appStoreReady ? 'disponible en Google Play.' : 'próximamente disponible.'}

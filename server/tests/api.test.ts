@@ -1,39 +1,80 @@
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
+import { MongoClient } from 'mongodb';
 import app from '../src/app';
-import { prisma } from '../src/lib/prisma';
+import { env } from '../src/config/env';
+import { closeDatabase, connectDatabase, databaseCollections, provisionDatabase } from '../src/db';
+import { newDocumentId, timestamps, type UserDocument } from '../src/db/models';
 
 const customerEmail = 'prueba-cliente@yupper.test';
 const merchantEmail = 'prueba-comercio@yupper.test';
 const driverEmail = 'prueba-conductor@yupper.test';
 const editorEmail = 'prueba-editor@yupper.test';
-const password = 'Prueba2026!';
+let password = 'Prueba2026!';
 
 let merchantId = '';
 
 async function cleanDatabase() {
-  await prisma.passwordResetToken.deleteMany();
-  await prisma.notification.deleteMany();
-  await prisma.activityLog.deleteMany();
-  await prisma.serviceRequest.deleteMany();
-  await prisma.product.deleteMany();
-  await prisma.merchant.deleteMany();
-  await prisma.newsPost.deleteMany();
-  await prisma.siteContent.deleteMany();
-  await prisma.contactMessage.deleteMany();
-  await prisma.user.deleteMany();
-  await prisma.category.deleteMany();
-  await prisma.service.deleteMany();
+  const collections = await databaseCollections();
+  await Promise.all([
+    collections.passwordResetTokens.deleteMany({}),
+    collections.notifications.deleteMany({}),
+    collections.activityLogs.deleteMany({}),
+    collections.serviceRequests.deleteMany({}),
+    collections.products.deleteMany({}),
+    collections.merchants.deleteMany({}),
+    collections.newsPosts.deleteMany({}),
+    collections.siteContent.deleteMany({}),
+    collections.contactMessages.deleteMany({}),
+    collections.users.deleteMany({}),
+    collections.categories.deleteMany({}),
+    collections.services.deleteMany({}),
+  ]);
+}
+
+async function createUser(
+  email: string,
+  firstName: string,
+  role: UserDocument['role'],
+  passwordHash: string,
+): Promise<UserDocument> {
+  const user: UserDocument = {
+    _id: newDocumentId(),
+    email,
+    passwordHash,
+    firstName,
+    lastName: 'Prueba',
+    phone: null,
+    role,
+    status: 'ACTIVE',
+    avatarUrl: null,
+    isAvailable: false,
+    tokenVersion: 0,
+    lastLoginAt: null,
+    ...timestamps(),
+  };
+  await (await databaseCollections()).users.insertOne(user);
+  return user;
 }
 
 beforeAll(async () => {
+  await connectDatabase();
+  const verificationClient = new MongoClient(env.MONGODB_URI);
+  await verificationClient.connect();
+  try {
+    const collections = await verificationClient.db(env.MONGODB_DATABASE).listCollections().toArray();
+    expect(collections).toHaveLength(0);
+  } finally {
+    await verificationClient.close();
+  }
+  await provisionDatabase();
   await cleanDatabase();
 });
 
 afterAll(async () => {
   await cleanDatabase();
-  await prisma.$disconnect();
+  await closeDatabase();
 });
 
 describe.sequential('YUPPER API', () => {
@@ -41,6 +82,11 @@ describe.sequential('YUPPER API', () => {
     const response = await request(app).get('/api/public/health');
     expect(response.status).toBe(200);
     expect(response.body.status).toBe('ok');
+    expect(response.body.database).toBe('connected');
+
+    const rootHealth = await request(app).get('/health');
+    expect(rootHealth.status).toBe(200);
+    expect(rootHealth.body.database).toBe('connected');
   });
 
   it('registra un cliente y crea una sesión válida', async () => {
@@ -60,6 +106,50 @@ describe.sequential('YUPPER API', () => {
     const me = await agent.get('/api/auth/me');
     expect(me.status).toBe(200);
     expect(me.body.user.email).toBe(customerEmail);
+
+    const logout = await agent.post('/api/auth/logout');
+    expect(logout.status).toBe(200);
+    expect((await agent.get('/api/auth/me')).status).toBe(401);
+  });
+
+  it('permite recuperar la contraseña en desarrollo con un token de un solo uso', async () => {
+    const forgot = await request(app).post('/api/auth/forgot-password').send({ email: customerEmail });
+    expect(forgot.status).toBe(200);
+    expect(forgot.body.devResetToken).toBeTruthy();
+
+    const reset = await request(app).post('/api/auth/reset-password').send({
+      token: forgot.body.devResetToken,
+      password: 'NuevaPrueba2026!',
+    });
+    expect(reset.status).toBe(200);
+    password = 'NuevaPrueba2026!';
+    const reused = await request(app).post('/api/auth/reset-password').send({
+      token: forgot.body.devResetToken,
+      password,
+    });
+    expect(reused.status).toBe(400);
+
+    const concurrentForgot = await request(app)
+      .post('/api/auth/forgot-password')
+      .send({ email: customerEmail });
+    expect(concurrentForgot.status).toBe(200);
+    const concurrentPasswords = ['ConcurrentReset2026!', 'OtherReset2026!'];
+    const concurrentResets = await Promise.all(
+      concurrentPasswords.map((newPassword) =>
+        request(app).post('/api/auth/reset-password').send({
+          token: concurrentForgot.body.devResetToken,
+          password: newPassword,
+        }),
+      ),
+    );
+    expect(concurrentResets.map((response) => response.status).sort()).toEqual([200, 400]);
+    password = concurrentPasswords[concurrentResets.findIndex((response) => response.status === 200)];
+
+    const login = await request(app).post('/api/auth/login').send({
+      email: customerEmail,
+      password,
+    });
+    expect(login.status).toBe(200);
   });
 
   it('rechaza correos duplicados y contraseñas débiles', async () => {
@@ -107,6 +197,14 @@ describe.sequential('YUPPER API', () => {
     expect(login.status).toBe(200);
   });
 
+  it('no habilita un acceso de Google sin credenciales de OAuth configuradas', async () => {
+    const response = await request(app).post('/api/auth/google').send({
+      credential: 'credencial-de-google-no-configurada',
+    });
+    expect(response.status).toBe(503);
+    expect(response.body.error.code).toBe('GOOGLE_NOT_CONFIGURED');
+  });
+
   it('registra comercio, permite aprobación y CRUD real de productos', async () => {
     const agent = request.agent(app);
     const register = await agent.post('/api/auth/register').send({
@@ -121,10 +219,11 @@ describe.sequential('YUPPER API', () => {
     });
     expect(register.status).toBe(201);
 
-    const merchant = await prisma.merchant.findUnique({ where: { ownerId: register.body.user.id } });
+    const collections = await databaseCollections();
+    const merchant = await collections.merchants.findOne({ ownerId: register.body.user.id });
     expect(merchant).toBeTruthy();
-    merchantId = merchant!.id;
-    await prisma.merchant.update({ where: { id: merchantId }, data: { status: 'APPROVED' } });
+    merchantId = merchant!._id;
+    await collections.merchants.updateOne({ _id: merchantId }, { $set: { status: 'APPROVED' } });
 
     const create = await agent.post('/api/merchant/products').send({
       name: 'Producto de prueba',
@@ -163,24 +262,30 @@ describe.sequential('YUPPER API', () => {
     expect(pendingAccess.status).toBe(403);
     expect(pendingAccess.body.error.code).toBe('DRIVER_APPROVAL_REQUIRED');
 
-    const customer = await prisma.user.findUniqueOrThrow({ where: { email: customerEmail } });
-    const serviceRequest = await prisma.serviceRequest.create({
-      data: {
+    const collections = await databaseCollections();
+    const customer = await collections.users.findOne({ email: customerEmail });
+    expect(customer).toBeTruthy();
+    const serviceRequest = {
+        _id: newDocumentId(),
         reference: 'YP-PRIVACY-TEST',
-        customerId: customer.id,
+        type: 'ORDER',
+        status: 'PENDING' as const,
+        customerId: customer!._id,
+        merchantId: null,
+        driverId: null,
+        productId: null,
         address: 'Dirección privada de prueba',
         notes: 'Nota privada de prueba',
-      },
-    });
-    await prisma.user.update({
-      where: { email: driverEmail },
-      data: { status: 'ACTIVE' },
-    });
+        total: null,
+        ...timestamps(),
+      };
+    await collections.serviceRequests.insertOne(serviceRequest);
+    await collections.users.updateOne({ email: driverEmail }, { $set: { status: 'ACTIVE' } });
 
     const available = await driver.get('/api/driver/requests?scope=available');
     expect(available.status).toBe(200);
     const visibleRequest = available.body.requests.find(
-      (item: { id: string }) => item.id === serviceRequest.id,
+      (item: { id: string }) =>       item.id === serviceRequest._id,
     );
     expect(visibleRequest).toBeTruthy();
     expect(visibleRequest).not.toHaveProperty('address');
@@ -224,16 +329,7 @@ describe.sequential('YUPPER API', () => {
 
   it('permite al administrador consultar estadísticas reales', async () => {
     const hash = await bcrypt.hash(password, 12);
-    await prisma.user.create({
-      data: {
-        email: 'prueba-admin@yupper.test',
-        passwordHash: hash,
-        firstName: 'Admin',
-        lastName: 'Prueba',
-        role: 'ADMIN',
-        status: 'ACTIVE',
-      },
-    });
+    await createUser('prueba-admin@yupper.test', 'Admin', 'ADMIN', hash);
     const agent = request.agent(app);
     const login = await agent.post('/api/auth/login').send({
       email: 'prueba-admin@yupper.test',
@@ -248,16 +344,7 @@ describe.sequential('YUPPER API', () => {
 
   it('otorga permisos de contenido al editor sin permitir acceso administrativo', async () => {
     const hash = await bcrypt.hash(password, 12);
-    await prisma.user.create({
-      data: {
-        email: editorEmail,
-        passwordHash: hash,
-        firstName: 'Editor',
-        lastName: 'Prueba',
-        role: 'EDITOR',
-        status: 'ACTIVE',
-      },
-    });
+    await createUser(editorEmail, 'Editor', 'EDITOR', hash);
 
     const agent = request.agent(app);
     const login = await agent.post('/api/auth/login').send({ email: editorEmail, password });
@@ -270,8 +357,9 @@ describe.sequential('YUPPER API', () => {
     expect(stats.status).toBe(403);
     expect(stats.body.error.code).toBe('FORBIDDEN');
 
-    const customer = await prisma.user.findUniqueOrThrow({ where: { email: customerEmail } });
-    const roleUpdate = await agent.patch(`/api/admin/users/${customer.id}`).send({ role: 'EDITOR' });
+    const customer = await (await databaseCollections()).users.findOne({ email: customerEmail });
+    expect(customer).toBeTruthy();
+    const roleUpdate = await agent.patch(`/api/admin/users/${customer!._id}`).send({ role: 'EDITOR' });
     expect(roleUpdate.status).toBe(403);
   });
 

@@ -16,7 +16,10 @@ export function Reveal({
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      typeof IntersectionObserver === 'undefined'
+    ) {
       setVisible(true);
       return;
     }
@@ -39,7 +42,7 @@ export function Reveal({
     <div
       ref={ref}
       className={clsx('reveal', visible && 'is-visible', className)}
-      style={{ transitionDelay: `${delay}ms` }}
+      style={{ transitionDelay: `${Math.min(delay, 100)}ms` }}
     >
       {children}
     </div>

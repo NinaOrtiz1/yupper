@@ -116,7 +116,7 @@ export function AccountPage() {
           title="Mi cuenta"
           description={
             user.role === 'DRIVER' && user.status === 'PENDING'
-              ? 'Tu cuenta de conductor está pendiente de aprobación administrativa. Podrás acceder a las solicitudes cuando sea aprobada.'
+              ? 'Tu cuenta de repartidor está pendiente de aprobación administrativa. Podrás acceder a las solicitudes cuando sea aprobada.'
               : 'Actualiza tus datos personales y protege el acceso a tu cuenta.'
           }
         />

@@ -1,10 +1,12 @@
 import fs from 'node:fs';
 import app from './app';
 import { env } from './config/env';
-import { prisma } from './lib/prisma';
+import { closeDatabase, connectDatabase } from './db';
+import { safeErrorDetails } from './lib/safe-error';
 
 async function bootstrap() {
   fs.mkdirSync(env.uploadDir, { recursive: true });
+  await connectDatabase();
 
   const server = app.listen(env.PORT, () => {
     console.log(`YUPPER API escuchando en http://localhost:${env.PORT}`);
@@ -14,7 +16,7 @@ async function bootstrap() {
   const shutdown = async (signal: string) => {
     console.log(`\n${signal} recibido. Cerrando YUPPER API...`);
     server.close(async () => {
-      await prisma.$disconnect();
+      await closeDatabase();
       process.exit(0);
     });
     setTimeout(() => process.exit(1), 10_000).unref();
@@ -25,7 +27,7 @@ async function bootstrap() {
 }
 
 bootstrap().catch(async (error) => {
-  console.error('No fue posible iniciar YUPPER API', error);
-  await prisma.$disconnect();
+  console.error('No fue posible iniciar YUPPER API', safeErrorDetails(error));
+  await closeDatabase();
   process.exit(1);
 });

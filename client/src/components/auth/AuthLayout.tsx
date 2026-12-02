@@ -35,14 +35,13 @@ export function AuthLayout() {
 
           <div className="max-w-md">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-200 backdrop-blur">
-              <Sparkles className="size-3.5 text-gold-400" aria-hidden /> YUPPER Web
+            <Sparkles className="size-3.5 text-gold-400" aria-hidden /> YUPPER
             </span>
             <h2 className="mt-5 font-display text-4xl font-bold leading-[1.08] text-white xl:text-[2.9rem]">
-              Todo lo que necesitas, en un solo lugar.
+              Tus pedidos, más fáciles con YUPPER.
             </h2>
             <p className="mt-4 text-sm leading-7 text-slate-300">
-              Accede a tu cuenta para gestionar servicios, solicitudes y herramientas según tu rol dentro
-              del ecosistema YUPPER.
+              Accede a tu cuenta para consultar y gestionar las solicitudes disponibles.
             </p>
             <ul className="mt-7 space-y-3">
               {[
@@ -63,7 +62,7 @@ export function AuthLayout() {
           <div className="flex items-center justify-between gap-4 border-t border-white/10 pt-6">
             <div className="flex items-center gap-2 text-xs text-slate-400">
               <Check className="size-4 text-emerald-400" aria-hidden />
-              YUPPER Web disponible
+              Disponible desde el navegador
             </div>
             <div className="flex items-center gap-3">
               <img

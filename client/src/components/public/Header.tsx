@@ -11,18 +11,8 @@ import { roleHome } from '@/lib/roles';
 
 export function Header() {
   const [open, setOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const { pathname } = useLocation();
   const { user } = useAuth();
-  const isHome = pathname === '/';
-  const transparent = isHome && !scrolled;
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
 
   useEffect(() => {
     setOpen(false);
@@ -43,16 +33,11 @@ export function Header() {
 
   return (
     <header
-      className={clsx(
-        'fixed inset-x-0 top-0 z-50 transition-all duration-300',
-        transparent
-          ? 'bg-transparent'
-          : 'border-b border-slate-200/70 bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-ink-900/85',
-      )}
+      className="fixed inset-x-0 top-0 z-50 border-b border-[rgb(var(--theme-border-rgb))] bg-[rgb(var(--theme-surface-rgb))]/95 shadow-sm backdrop-blur-xl"
     >
       <div className="container-page flex h-[76px] items-center justify-between gap-4">
         <Link to="/" aria-label="YUPPER — Inicio" className="shrink-0">
-          <Logo variant={transparent ? 'onDark' : 'onLight'} size="md" />
+          <Logo variant="onLight" size="md" />
         </Link>
 
         <nav className="hidden items-center gap-0.5 xl:flex" aria-label="Navegación principal">
@@ -60,17 +45,14 @@ export function Header() {
             <NavLink
               key={item.label}
               to={item.to}
-              end={item.to === '/'}
+              end={item.to === '/' || item.to.startsWith('/#')}
               className={({ isActive }) =>
                 clsx(
                   'rounded-lg px-3 py-2 text-[13px] font-semibold transition-colors',
-                  transparent
-                    ? 'text-white/75 hover:bg-white/10 hover:text-white'
-                    : 'text-slate-600 hover:bg-navy-900/5 hover:text-navy-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white',
+                  'text-[rgb(var(--theme-muted-rgb))] hover:bg-[rgb(var(--theme-raised-rgb))] hover:text-[rgb(var(--theme-text-rgb))]',
                   isActive &&
-                    item.to !== '/#que-es-yupper' &&
-                    item.to !== '/#beneficios' &&
-                    (transparent ? 'text-white' : 'text-navy-900 dark:text-white'),
+                    item.to !== '/#como-funciona' &&
+                    'text-[rgb(var(--theme-text-rgb))]',
                 )
               }
             >
@@ -80,7 +62,7 @@ export function Header() {
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
-          <ThemeToggle invert={transparent} />
+          <ThemeToggle />
           {user ? (
             <Link to={roleHome(user)} className={buttonStyles({ size: 'sm', variant: 'secondary' })}>
               <LayoutDashboard className="size-4" aria-hidden />
@@ -89,42 +71,33 @@ export function Header() {
           ) : (
             <Link
               to="/iniciar-sesion"
-              className={buttonStyles({
-                size: 'sm',
-                variant: 'ghost',
-                className: transparent ? 'text-white hover:bg-white/10' : undefined,
-              })}
+              className={buttonStyles({ size: 'sm', variant: 'ghost' })}
             >
               <LogIn className="size-4" aria-hidden />
               Iniciar sesión
             </Link>
           )}
           <Link
-            to={user ? roleHome(user) : '/app'}
+            to={user ? roleHome(user) : '/crear-cuenta'}
             className={buttonStyles({
               size: 'sm',
               variant: 'primary',
               className: 'whitespace-nowrap',
             })}
           >
-            {user ? 'Usar YUPPER Web' : 'Usar YUPPER Web'}
+            {user ? 'Ir a mi panel' : 'Crear cuenta'}
             <ArrowRight className="size-4" aria-hidden />
           </Link>
         </div>
 
         <div className="flex items-center gap-2 lg:hidden">
-          <ThemeToggle invert={transparent} />
+          <ThemeToggle />
           <button
             type="button"
             onClick={() => setOpen((value) => !value)}
             aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
             aria-expanded={open}
-            className={clsx(
-              'grid size-10 place-items-center rounded-xl border transition',
-              transparent
-                ? 'border-white/15 bg-white/5 text-white'
-                : 'border-slate-200 bg-white/70 text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-white',
-            )}
+            className="grid size-10 place-items-center rounded-xl border border-[rgb(var(--theme-border-rgb))] bg-[rgb(var(--theme-raised-rgb))] text-[rgb(var(--theme-text-rgb))] transition"
           >
             {open ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>
@@ -133,15 +106,15 @@ export function Header() {
 
       {open && (
         <div className="lg:hidden">
-          <div className="fixed inset-0 top-[76px] bg-ink-900/40 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <div className="relative max-h-[calc(100vh-76px)] overflow-y-auto border-t border-slate-200 bg-white px-5 pb-8 pt-4 shadow-xl dark:border-white/10 dark:bg-ink-900">
+          <div className="fixed inset-0 top-[76px] bg-black/35 backdrop-blur-sm" onClick={() => setOpen(false)} />
+          <div className="relative max-h-[calc(100vh-76px)] overflow-y-auto border-t border-[rgb(var(--theme-border-rgb))] bg-[rgb(var(--theme-surface-rgb))] px-5 pb-8 pt-4 shadow-xl">
             <nav className="flex flex-col" aria-label="Navegación móvil">
               {publicNav.map((item) => (
                 <Link
                   key={item.label}
                   to={item.to}
                   onClick={() => setOpen(false)}
-                  className="border-b border-slate-100 py-3.5 text-sm font-semibold text-navy-900 transition-colors hover:text-coral-700 dark:border-white/5 dark:text-white dark:hover:text-coral-300"
+                  className="border-b border-[rgb(var(--theme-border-rgb))] py-3.5 text-sm font-semibold text-[rgb(var(--theme-text-rgb))] transition-colors hover:text-[rgb(var(--brand-yellow-ink))]"
                 >
                   {item.label}
                 </Link>
@@ -166,15 +139,15 @@ export function Header() {
                 </Link>
               )}
               <Link
-                to={user ? roleHome(user) : '/app'}
+                to={user ? roleHome(user) : '/crear-cuenta'}
                 onClick={() => setOpen(false)}
                 className={buttonStyles({ variant: 'primary', fullWidth: true })}
               >
-                Usar YUPPER Web <ArrowRight className="size-4" aria-hidden />
+                {user ? 'Ir a mi panel' : 'Crear cuenta'} <ArrowRight className="size-4" aria-hidden />
               </Link>
             </div>
             <p className="mt-5 text-center text-[11px] text-slate-400">
-              Aplicación Android: próximamente disponible.
+              YUPPER se puede usar desde el navegador.
             </p>
           </div>
         </div>

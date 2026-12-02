@@ -54,7 +54,7 @@ const demoUsers: Record<string, User> = {
   'driver@yupper.local': {
     id: 'demo-driver',
     email: 'driver@yupper.local',
-    firstName: 'Conductor',
+    firstName: 'Repartidor',
     lastName: 'Demo',
     phone: '+34 600 000 004',
     role: 'DRIVER',
@@ -80,7 +80,7 @@ const demoUsers: Record<string, User> = {
 };
 
 export function isDemoModeEnabled() {
-  return import.meta.env.VITE_DEMO_MODE === 'true';
+  return import.meta.env.DEV && import.meta.env.VITE_DEMO_MODE === 'true';
 }
 
 export function getStoredDemoUser(): User | null {
@@ -128,13 +128,13 @@ const demoProducts: Product[] = [
 
 const demoRequests: ServiceRequest[] = [
   { id: 'req-1', reference: 'YUP-1001', type: 'ORDER', status: 'PENDING', address: 'Calle Mayor 12', notes: 'Necesito entrega rápida.', total: 18.5, createdAt: '2026-10-10T10:00:00.000Z', updatedAt: '2026-10-10T10:00:00.000Z', merchant: demoMerchants[0], product: demoProducts[0], customer: { firstName: 'Cliente', lastName: 'Demo', email: 'customer@yupper.local' } },
-  { id: 'req-2', reference: 'YUP-1002', type: 'RIDE', status: 'ASSIGNED', address: 'Plaza del Sol 8', notes: 'Recogida a las 18:00.', total: 9.9, createdAt: '2026-10-12T12:00:00.000Z', updatedAt: '2026-10-12T12:10:00.000Z', merchant: demoMerchants[2], product: demoProducts[2], customer: { firstName: 'Cliente', lastName: 'Demo', email: 'customer@yupper.local' }, driver: { id: 'demo-driver', firstName: 'Conductor', lastName: 'Demo' } },
+  { id: 'req-2', reference: 'YUP-1002', type: 'RIDE', status: 'ASSIGNED', address: 'Plaza del Sol 8', notes: 'Recogida a las 18:00.', total: 9.9, createdAt: '2026-10-12T12:00:00.000Z', updatedAt: '2026-10-12T12:10:00.000Z', merchant: demoMerchants[2], product: demoProducts[2], customer: { firstName: 'Cliente', lastName: 'Demo', email: 'customer@yupper.local' }, driver: { id: 'demo-driver', firstName: 'Repartidor', lastName: 'Demo' } },
   { id: 'req-3', reference: 'YUP-1003', type: 'ORDER', status: 'COMPLETED', address: 'Avenida Central 45', notes: 'Pedido finalizado.', total: 16.2, createdAt: '2026-10-15T19:00:00.000Z', updatedAt: '2026-10-15T19:30:00.000Z', merchant: demoMerchants[1], product: demoProducts[1], customer: { firstName: 'Cliente', lastName: 'Demo', email: 'customer@yupper.local' } },
 ];
 
 const demoNotifications: Notification[] = [
   { id: 'n-1', title: 'Solicitud aceptada', body: 'Tu compra en Mercado Verde ya está en preparación.', type: 'SUCCESS', link: '/app/solicitudes', read: false, createdAt: '2026-10-29T09:00:00.000Z' },
-  { id: 'n-2', title: 'Cambio de estado', body: 'La entrega asignada ya tiene conductor confirmado.', type: 'INFO', link: '/app/conductor', read: true, createdAt: '2026-10-28T18:30:00.000Z' },
+  { id: 'n-2', title: 'Cambio de estado', body: 'La solicitud asignada ya tiene repartidor confirmado.', type: 'INFO', link: '/app/conductor', read: true, createdAt: '2026-10-28T18:30:00.000Z' },
   { id: 'n-3', title: 'Actualización del comercio', body: 'Tu catálogo se ha actualizado con nuevos productos', type: 'INFO', link: '/app/negocio/productos', read: false, createdAt: '2026-10-27T12:15:00.000Z' },
 ];
 

@@ -1,27 +1,38 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '../lib/prisma';
 import { AppError, asyncHandler } from '../lib/http';
 import { pagination } from '../lib/utils';
 import { publicWriteLimiter } from '../middleware/security';
 import { logActivity } from '../lib/audit';
+import { databaseCollections, databaseHealth } from '../db';
+import { newDocumentId, serializeDocument, timestamps, type MerchantDocument, type NewsPostDocument } from '../db/models';
+import type { Filter } from 'mongodb';
 
 const router = Router();
 
-router.get('/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'yupper-api', time: new Date().toISOString() });
-});
+router.get(
+  '/health',
+  asyncHandler(async (_req, res) => {
+    await databaseCollections();
+    await databaseHealth();
+    res.json({
+      status: 'ok',
+      service: 'yupper-api',
+      database: 'connected',
+      time: new Date().toISOString(),
+    });
+  }),
+);
 
 router.get(
   '/services',
   asyncHandler(async (_req, res) => {
-    const services = await prisma.service.findMany({
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-    });
+    const { services } = await databaseCollections();
+    const documents = await services.find().sort({ sortOrder: 1, name: 1 }).toArray();
     res.json({
-      services: services.map((service) => ({
-        ...service,
-        features: safeParseArray(service.features),
+      services: documents.map((document) => ({
+        ...serializeDocument(document),
+        features: safeParseArray(document.features),
       })),
     });
   }),
@@ -30,12 +41,20 @@ router.get(
 router.get(
   '/categories',
   asyncHandler(async (_req, res) => {
-    const categories = await prisma.category.findMany({
-      where: { active: true },
-      orderBy: { name: 'asc' },
-      include: { _count: { select: { products: true } } },
+    const { categories, products } = await databaseCollections();
+    const documents = await categories.find({ active: true }).sort({ name: 1 }).toArray();
+    const counts = await products
+      .aggregate<{ _id: string; count: number }>([
+        { $group: { _id: '$categoryId', count: { $sum: 1 } } },
+      ])
+      .toArray();
+    const productCounts = new Map(counts.map(({ _id, count }) => [_id, count]));
+    res.json({
+      categories: documents.map((document) => ({
+        ...serializeDocument(document),
+        _count: { products: productCounts.get(document._id) ?? 0 },
+      })),
     });
-    res.json({ categories });
   }),
 );
 
@@ -43,42 +62,58 @@ router.get(
   '/news',
   asyncHandler(async (req, res) => {
     const { page, pageSize, skip, take } = pagination(req.query as Record<string, unknown>);
-    const where = {
+    const where: Filter<NewsPostDocument> = {
       status: 'PUBLISHED',
-      publishedAt: { lte: new Date() },
+      publishedAt: { $lte: new Date() },
       ...(typeof req.query.category === 'string' && req.query.category
         ? { category: req.query.category }
         : {}),
     };
+    const { newsPosts, users } = await databaseCollections();
     const [posts, total] = await Promise.all([
-      prisma.newsPost.findMany({
-        where,
-        orderBy: { publishedAt: 'desc' },
-        skip,
-        take,
-        select: {
-          id: true,
-          title: true,
-          slug: true,
-          excerpt: true,
-          category: true,
-          publishedAt: true,
-          author: { select: { firstName: true, lastName: true } },
-        },
-      }),
-      prisma.newsPost.count({ where }),
+      newsPosts.find(where).sort({ publishedAt: -1 }).skip(skip).limit(take).toArray(),
+      newsPosts.countDocuments(where),
     ]);
-    res.json({ posts, meta: { page, pageSize, total, pages: Math.ceil(total / pageSize) } });
+    const authorIds = [...new Set(posts.map((post) => post.authorId).filter((id): id is string => id !== null))];
+    const authors = await users.find({ _id: { $in: authorIds } }, { projection: { firstName: 1, lastName: 1 } }).toArray();
+    const authorsById = new Map(authors.map((author) => [author._id, author]));
+    res.json({
+      posts: posts.map((post) => {
+        const author = post.authorId ? authorsById.get(post.authorId) : undefined;
+        return {
+          id: post._id,
+          title: post.title,
+          slug: post.slug,
+          excerpt: post.excerpt,
+          category: post.category,
+          publishedAt: post.publishedAt,
+          author: author ? { firstName: author.firstName, lastName: author.lastName } : null,
+        };
+      }),
+      meta: { page, pageSize, total, pages: Math.ceil(total / pageSize) },
+    });
   }),
 );
 
 router.get(
   '/news/:slug',
   asyncHandler(async (req, res) => {
-    const post = await prisma.newsPost.findFirst({
-      where: { slug: req.params.slug, status: 'PUBLISHED', publishedAt: { lte: new Date() } },
-      include: { author: { select: { firstName: true, lastName: true } } },
+    const { newsPosts, users } = await databaseCollections();
+    const document = await newsPosts.findOne({
+      slug: req.params.slug,
+      status: 'PUBLISHED',
+      publishedAt: { $lte: new Date() },
     });
+    const author = document?.authorId ? await users.findOne(
+      { _id: document.authorId },
+      { projection: { firstName: 1, lastName: 1 } },
+    ) : null;
+    const post = document
+      ? {
+          ...serializeDocument(document),
+          author: author ? { firstName: author.firstName, lastName: author.lastName } : null,
+        }
+      : null;
     if (!post) throw new AppError(404, 'Publicación no encontrada.', 'NOT_FOUND');
     res.json({ post });
   }),
@@ -87,7 +122,8 @@ router.get(
 router.get(
   '/content',
   asyncHandler(async (_req, res) => {
-    const rows = await prisma.siteContent.findMany();
+    const { siteContent } = await databaseCollections();
+    const rows = await siteContent.find().toArray();
     const content: Record<string, unknown> = {};
     for (const row of rows) {
       content[row.key] = safeParseJson(row.value);
@@ -102,76 +138,87 @@ router.get(
     const { page, pageSize, skip, take } = pagination(req.query as Record<string, unknown>);
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
     const category = typeof req.query.category === 'string' ? req.query.category : '';
-    const where = {
+    const where: Filter<MerchantDocument> = {
       status: 'APPROVED',
       ...(category ? { category } : {}),
       ...(search
         ? {
-            OR: [
-              { name: { contains: search } },
-              { description: { contains: search } },
-              { category: { contains: search } },
+            $or: [
+              { name: { $regex: escapeRegex(search) } },
+              { description: { $regex: escapeRegex(search) } },
+              { category: { $regex: escapeRegex(search) } },
             ],
           }
         : {}),
     };
+    const { merchants: merchantCollection, products } = await databaseCollections();
     const [merchants, total] = await Promise.all([
-      prisma.merchant.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take,
-        select: {
-          id: true,
-          name: true,
-          slug: true,
-          description: true,
-          category: true,
-          address: true,
-          phone: true,
-          logoUrl: true,
-          coverUrl: true,
-          isOpen: true,
-          _count: { select: { products: true } },
-        },
-      }),
-      prisma.merchant.count({ where }),
+      merchantCollection.find(where).sort({ createdAt: -1 }).skip(skip).limit(take).toArray(),
+      merchantCollection.countDocuments(where),
     ]);
-    res.json({ merchants, meta: { page, pageSize, total, pages: Math.ceil(total / pageSize) } });
+    const counts = await products
+      .aggregate<{ _id: string; count: number }>([
+        { $match: { merchantId: { $in: merchants.map((merchant) => merchant._id) } } },
+        { $group: { _id: '$merchantId', count: { $sum: 1 } } },
+      ])
+      .toArray();
+    const productCounts = new Map(counts.map(({ _id, count }) => [_id, count]));
+    res.json({
+      merchants: merchants.map((merchant) => ({
+        id: merchant._id,
+        name: merchant.name,
+        slug: merchant.slug,
+        description: merchant.description,
+        category: merchant.category,
+        address: merchant.address,
+        phone: merchant.phone,
+        logoUrl: merchant.logoUrl,
+        coverUrl: merchant.coverUrl,
+        isOpen: merchant.isOpen,
+        _count: { products: productCounts.get(merchant._id) ?? 0 },
+      })),
+      meta: { page, pageSize, total, pages: Math.ceil(total / pageSize) },
+    });
   }),
 );
 
 router.get(
   '/merchants/:slug',
   asyncHandler(async (req, res) => {
-    const merchant = await prisma.merchant.findFirst({
-      where: { slug: req.params.slug, status: 'APPROVED' },
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        description: true,
-        category: true,
-        address: true,
-        phone: true,
-        logoUrl: true,
-        coverUrl: true,
-        isOpen: true,
-        products: {
-          where: { available: true },
-          orderBy: { createdAt: 'desc' },
-          select: {
-            id: true,
-            name: true,
-            description: true,
-            price: true,
-            imageUrl: true,
-            available: true,
-            category: { select: { id: true, name: true } },
-          },
-        },
-      },
-    });
+    const { merchants, products, categories } = await databaseCollections();
+    const document = await merchants.findOne({ slug: req.params.slug, status: 'APPROVED' });
+    const merchantProducts = document
+      ? await products.find({ merchantId: document._id, available: true }).sort({ createdAt: -1 }).toArray()
+      : [];
+    const categoryIds = [...new Set(merchantProducts.map((product) => product.categoryId).filter((id): id is string => id !== null))];
+    const categoryDocuments = await categories.find({ _id: { $in: categoryIds } }, { projection: { name: 1 } }).toArray();
+    const categoriesById = new Map(categoryDocuments.map((category) => [category._id, category]));
+    const merchant = document
+      ? {
+          id: document._id,
+          name: document.name,
+          slug: document.slug,
+          description: document.description,
+          category: document.category,
+          address: document.address,
+          phone: document.phone,
+          logoUrl: document.logoUrl,
+          coverUrl: document.coverUrl,
+          isOpen: document.isOpen,
+          products: merchantProducts.map((product) => {
+            const category = product.categoryId ? categoriesById.get(product.categoryId) : undefined;
+            return {
+              id: product._id,
+              name: product.name,
+              description: product.description,
+              price: product.price,
+              imageUrl: product.imageUrl,
+              available: product.available,
+              category: category ? { id: category._id, name: category.name } : null,
+            };
+          }),
+        }
+      : null;
     if (!merchant) throw new AppError(404, 'Comercio no encontrado.', 'NOT_FOUND');
     res.json({ merchant });
   }),
@@ -194,13 +241,21 @@ router.post(
       res.status(201).json({ message: 'Mensaje recibido.' });
       return;
     }
-    const message = await prisma.contactMessage.create({
-      data: { name: data.name, email: data.email, subject: data.subject, message: data.message },
+    const { contactMessages } = await databaseCollections();
+    const messageId = newDocumentId();
+    await contactMessages.insertOne({
+      _id: messageId,
+      ...timestamps(),
+      name: data.name,
+      email: data.email,
+      subject: data.subject,
+      message: data.message,
+      status: 'NEW',
     });
     await logActivity({
       action: 'CONTACT_MESSAGE',
       entity: 'ContactMessage',
-      entityId: message.id,
+      entityId: messageId,
       meta: { email: data.email },
       ip: req.ip,
     });
@@ -225,6 +280,10 @@ function safeParseArray(value: string): string[] {
   } catch {
     return [];
   }
+}
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export default router;

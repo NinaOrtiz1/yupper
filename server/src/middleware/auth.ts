@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { env } from '../config/env';
 import { AppError } from '../lib/http';
 import { verifySessionToken } from '../lib/auth';
-import { prisma } from '../lib/prisma';
+import { databaseCollections } from '../db';
 
 export interface AuthUser {
   id: string;
@@ -35,18 +35,20 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       throw new AppError(401, 'Tu sesión expiró. Inicia sesión de nuevo.', 'SESSION_EXPIRED');
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: payload.sub },
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        role: true,
-        status: true,
-        tokenVersion: true,
+    const user = await (await databaseCollections()).users.findOne(
+      { _id: payload.sub },
+      {
+        projection: {
+          _id: 1,
+          email: 1,
+          firstName: 1,
+          lastName: 1,
+          role: 1,
+          status: 1,
+          tokenVersion: 1,
+        },
       },
-    });
+    );
 
     if (!user) throw new AppError(401, 'La sesión ya no es válida.', 'UNAUTHENTICATED');
     if (user.status === 'SUSPENDED') {
@@ -56,7 +58,15 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       throw new AppError(401, 'Tu sesión expiró. Inicia sesión de nuevo.', 'SESSION_EXPIRED');
     }
 
-    req.user = user;
+    req.user = {
+      id: user._id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      role: user.role,
+      status: user.status,
+      tokenVersion: user.tokenVersion,
+    };
     next();
   } catch (error) {
     next(error);

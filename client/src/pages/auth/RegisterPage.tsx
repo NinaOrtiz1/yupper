@@ -66,8 +66,8 @@ const formFields = new Set<keyof FormValues>([
 ]);
 
 const roleOptions: { value: Role; label: string; description: string; icon: typeof UserRound }[] = [
-  { value: 'CUSTOMER', label: 'Cliente', description: 'Solicita y sigue servicios.', icon: UserRound },
-  { value: 'DRIVER', label: 'Conductor', description: 'Gestiona servicios asignados.', icon: Car },
+  { value: 'CUSTOMER', label: 'Cliente', description: 'Realiza solicitudes y consulta su estado.', icon: UserRound },
+  { value: 'DRIVER', label: 'Repartidor', description: 'Gestiona las solicitudes asignadas.', icon: Car },
   { value: 'MERCHANT', label: 'Comercio', description: 'Administra tu negocio y catálogo.', icon: Store },
 ];
 
@@ -136,7 +136,7 @@ export function RegisterPage() {
         title: 'Cuenta creada',
         description:
           values.role === 'DRIVER'
-            ? 'Tu cuenta de conductor quedó pendiente de aprobación administrativa.'
+            ? 'Tu cuenta de repartidor quedó pendiente de aprobación administrativa.'
             : values.role === 'MERCHANT'
               ? 'Tu comercio queda pendiente de revisión administrativa.'
               : 'Ya puedes utilizar las funciones disponibles de tu cuenta.',
@@ -161,11 +161,11 @@ export function RegisterPage() {
 
   return (
     <>
-      <Seo title="Crear cuenta — YUPPER" description="Regístrate en YUPPER como cliente, conductor o comercio." noindex />
+      <Seo title="Crear cuenta — YUPPER" description="Regístrate en YUPPER como cliente, repartidor o comercio." noindex />
       <AuthCard
         eyebrow="Registro"
         title="Crea tu cuenta"
-        description="Elige tu rol y completa tus datos. Las cuentas de conductor y los comercios requieren aprobación administrativa."
+        description="Elige tu rol y completa tus datos. Las cuentas de repartidor y los comercios requieren aprobación administrativa."
         footer={
           <>
             ¿Ya tienes una cuenta?{' '}

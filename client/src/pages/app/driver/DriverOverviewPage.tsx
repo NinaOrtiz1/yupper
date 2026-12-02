@@ -60,12 +60,12 @@ export function DriverOverviewPage() {
 
   return (
     <>
-      <Seo title="Panel de conductor — YUPPER" description="Gestiona tus servicios como conductor." noindex />
+      <Seo title="Panel de repartidor — YUPPER" description="Gestiona tus solicitudes como repartidor." noindex />
       <div className="space-y-6">
         <PageHeader
-          eyebrow="Conductor"
+          eyebrow="Repartidor"
           title={`Hola, ${user?.firstName ?? ''}`}
-          description="Administra tu disponibilidad, toma solicitudes y actualiza el avance de tus servicios."
+          description="Administra tu disponibilidad, toma solicitudes y actualiza su avance."
           actions={
             <>
               <Link to="/app/conductor/solicitudes" className={buttonStyles({ variant: 'primary', size: 'md' })}>
@@ -95,7 +95,7 @@ export function DriverOverviewPage() {
                 value={data?.stats.poolCount ?? '—'}
                 icon={Radio}
                 tone="cyan"
-                hint="Solicitudes sin conductor asignado."
+                hint="Solicitudes sin repartidor asignado."
               />
               <StatCard
                 label="Completadas"
@@ -123,9 +123,6 @@ export function DriverOverviewPage() {
                         : 'grid size-11 place-items-center rounded-xl bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-400'
                     }
                   >
-                    {isAvailable && (
-                      <span className="absolute inset-0 rounded-xl bg-emerald-500/20 animate-pulse-ring" aria-hidden />
-                    )}
                     <Radio className="size-5" aria-hidden />
                   </span>
                   <div>
@@ -194,7 +191,7 @@ export function DriverOverviewPage() {
                 <CardHeader className="flex items-center justify-between gap-2">
                   <div>
                     <h2 className="font-display text-lg font-bold text-navy-900 dark:text-white">Solicitudes disponibles</h2>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Sin conductor asignado.</p>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Sin repartidor asignado.</p>
                   </div>
                   <Link
                     to="/app/conductor/solicitudes"

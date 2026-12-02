@@ -32,7 +32,13 @@ export function Logo({
         width={1024}
         height={1024}
       />
-      <span className={clsx('font-display font-extrabold tracking-[-0.06em] text-navy-900', sizeClasses.text)}>
+      <span
+        className={clsx(
+          'font-display font-extrabold tracking-[-0.06em]',
+          variant === 'onDark' ? 'text-navy-900' : 'text-navy-900 dark:text-white',
+          sizeClasses.text,
+        )}
+      >
         YUPPER
       </span>
     </span>

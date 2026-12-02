@@ -31,10 +31,10 @@ export function DriverRequestsPage() {
 
   return (
     <>
-      <Seo title="Solicitudes de conductor — YUPPER" description="Toma y gestiona solicitudes." noindex />
+      <Seo title="Solicitudes de repartidor — YUPPER" description="Toma y gestiona solicitudes." noindex />
       <div className="space-y-6">
         <PageHeader
-          eyebrow="Conductor"
+          eyebrow="Repartidor"
           title="Solicitudes"
           description="Toma nuevas solicitudes o actualiza el estado de los servicios que ya tienes asignados."
           actions={
@@ -78,7 +78,7 @@ export function DriverRequestsPage() {
             description={
               scope === 'assigned'
                 ? 'Cuando tomes una solicitud aparecerá aquí con sus acciones de seguimiento.'
-                : 'Las solicitudes sin conductor asignado aparecerán en esta lista.'
+                : 'Las solicitudes sin repartidor asignado aparecerán en esta lista.'
             }
             action={
               scope === 'assigned' ? (

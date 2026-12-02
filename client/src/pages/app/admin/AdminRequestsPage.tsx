@@ -46,7 +46,7 @@ export function AdminRequestsPage() {
         <PageHeader
           eyebrow="Administración"
           title="Solicitudes"
-          description="Consulta todas las solicitudes generadas entre clientes, comercios y conductores."
+          description="Consulta las solicitudes generadas entre clientes, comercios y repartidores."
         />
 
         <Tabs

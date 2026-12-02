@@ -176,10 +176,10 @@ export function AdminOverviewPage() {
             <div className="grid gap-6 xl:grid-cols-[1.35fr_1fr]">
               <Card>
                 <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-display text-lg font-bold text-white">Solicitudes recientes</h2>
+                  <h2 className="font-display text-lg font-bold text-[rgb(var(--theme-text-rgb))]">Solicitudes recientes</h2>
                   <Link
                     to="/admin/solicitudes"
-                    className="inline-flex items-center gap-1 rounded-full border border-[#FFC72C]/40 bg-[#FFC72C]/8 px-3 py-1.5 text-xs font-bold text-[#FFC72C] transition hover:border-[#FFC72C] hover:bg-[#FFC72C]/12"
+                    className="inline-flex items-center gap-1 rounded-full border border-[rgb(var(--brand-yellow-rgb)/0.45)] bg-[rgb(var(--brand-yellow-rgb)/0.12)] px-3 py-1.5 text-xs font-bold text-[rgb(var(--brand-yellow-ink))] transition hover:border-[rgb(var(--brand-yellow-rgb))] hover:bg-[rgb(var(--brand-yellow-rgb)/0.2)] dark:text-[rgb(var(--brand-yellow-rgb))]"
                   >
                     Ver todas <ArrowRight className="size-3.5" aria-hidden />
                   </Link>
@@ -195,8 +195,8 @@ export function AdminOverviewPage() {
                       <RequestCard key={request.id} request={request} showCustomer showDriver compact />
                     ))
                   ) : (
-                    <div className="flex min-h-[180px] items-center justify-center rounded-2xl border border-dashed border-slate-700 bg-[#0d1622]">
-                      <p className="text-center text-base text-slate-300">Sin solicitudes registradas.</p>
+                    <div className="flex min-h-[180px] items-center justify-center rounded-2xl border border-dashed border-[rgb(var(--theme-border-rgb))] bg-[rgb(var(--theme-raised-rgb))]">
+                      <p className="text-center text-base text-[rgb(var(--theme-muted-rgb))]">Sin solicitudes registradas.</p>
                     </div>
                   )}
                 </CardBody>
@@ -204,10 +204,10 @@ export function AdminOverviewPage() {
 
               <Card>
                 <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-display text-lg font-bold text-white">Actividad reciente</h2>
+                  <h2 className="font-display text-lg font-bold text-[rgb(var(--theme-text-rgb))]">Actividad reciente</h2>
                   <Link
                     to="/admin/registros"
-                    className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-[#171f2a] px-3 py-1.5 text-xs font-bold text-slate-200 transition hover:border-[#FFC72C]/60 hover:text-[#FFC72C]"
+                    className="inline-flex items-center gap-1 rounded-full border border-[rgb(var(--theme-border-rgb))] bg-[rgb(var(--theme-raised-rgb))] px-3 py-1.5 text-xs font-bold text-[rgb(var(--theme-text-rgb))] transition hover:border-[rgb(var(--brand-yellow-rgb)/0.7)] hover:text-[rgb(var(--brand-yellow-ink))] dark:hover:text-[rgb(var(--brand-yellow-rgb))]"
                   >
                     Ver registros <ArrowRight className="size-3.5" aria-hidden />
                   </Link>
@@ -252,7 +252,7 @@ export function AdminOverviewPage() {
               <Link to="/admin/novedades" className={buttonStyles({ variant: 'subtle', size: 'sm', className: 'min-h-[48px] px-5 shadow-[0_16px_30px_-22px_rgba(0,0,0,0.8)]' })}>
                 <Newspaper className="size-4" aria-hidden /> Novedades
               </Link>
-              <Link to="/admin/notificaciones" className={buttonStyles({ variant: 'secondary', size: 'sm', className: 'min-h-[48px] px-5 shadow-[0_16px_30px_-22px_rgba(255,199,44,0.7)]' })}>
+              <Link to="/admin/notificaciones" className={buttonStyles({ variant: 'secondary', size: 'sm', className: 'min-h-[48px] px-5 shadow-[0_16px_30px_-22px_rgb(var(--brand-yellow-rgb)/0.7)]' })}>
                 <CheckCircle2 className="size-4" aria-hidden /> Enviar notificación
               </Link>
             </div>

@@ -61,7 +61,7 @@ export function DownloadCard({ compact = false }: { compact?: boolean }) {
             </button>
           )}
           <Link to="/app" className={buttonStyles({ variant: 'outline', size: 'md' })}>
-            <Smartphone className="size-4" aria-hidden /> Usar YUPPER Web
+            <Smartphone className="size-4" aria-hidden /> Usar YUPPER
           </Link>
         </div>
         {!appStoreReady && (
@@ -109,7 +109,7 @@ export function DownloadCard({ compact = false }: { compact?: boolean }) {
               </div>
               <div className="mt-4 flex items-center justify-between gap-3 px-1">
                 <div>
-                  <p className="text-xs font-bold text-white">YUPPER App</p>
+                  <p className="text-xs font-bold text-white">Aplicación YUPPER</p>
                   <p className="text-[10px] text-slate-400">Android · Próximamente</p>
                 </div>
                 <Download className="size-4 text-cyan-300" aria-hidden />

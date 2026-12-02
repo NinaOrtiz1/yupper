@@ -40,10 +40,9 @@ const guides = [
   {
     icon: Store,
     title: 'Comercios',
-    description: 'Registra tu negocio, espera la aprobación y administra tu catálogo y solicitudes.',
+    description: 'Los comercios aprobados pueden administrar sus productos y atender las solicitudes recibidas.',
     links: [
-      { label: 'Registrar comercio', to: '/crear-cuenta?rol=merchant' },
-      { label: 'Servicio Merchant', to: '/servicios/merchant' },
+      { label: 'Participar como comercio en Delivery', to: '/crear-cuenta?rol=merchant' },
       { label: 'Contacto', to: '/contacto' },
     ],
   },
@@ -64,13 +63,13 @@ export function HelpPage() {
     <>
       <Seo
         title="Centro de ayuda — YUPPER"
-        description="Guías rápidas para usar YUPPER Web, gestionar tu cuenta y resolver dudas frecuentes."
+        description="Guías rápidas para usar YUPPER, gestionar tu cuenta y resolver dudas frecuentes."
         path="/ayuda"
       />
       <PageHero
         eyebrow="Centro de ayuda"
         title="Encuentra el camino más rápido."
-        description="Guías breves y enlaces directos para resolver las dudas más comunes sobre la plataforma, las cuentas y los servicios."
+        description="Guías breves y enlaces directos para resolver dudas sobre la plataforma, las cuentas y las solicitudes."
         breadcrumbs={[{ label: 'Ayuda' }]}
       >
         <div className="flex flex-wrap gap-3">
@@ -150,7 +149,7 @@ export function HelpPage() {
       <CtaBand
         title="Accede a la plataforma y resuelve sobre la marcha."
         description="Inicia sesión o crea una cuenta para explorar las funciones disponibles."
-        primaryLabel="Usar YUPPER Web"
+        primaryLabel="Comenzar en YUPPER"
         primaryTo="/app"
         secondaryLabel="Crear cuenta"
         secondaryTo="/crear-cuenta"

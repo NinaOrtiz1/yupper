@@ -24,7 +24,7 @@ export function ThemeToggle({ className, invert = false }: { className?: string;
       <span
         className={clsx(
           'absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100',
-          isDark ? 'bg-[radial-gradient(circle_at_top,_rgba(255,199,44,0.2),transparent_58%)]' : 'bg-[radial-gradient(circle_at_top,_rgba(255,255,255,0.7),transparent_58%)]',
+          isDark ? 'bg-[radial-gradient(circle_at_top,_rgba(255,212,0,0.2),transparent_58%)]' : 'bg-[radial-gradient(circle_at_top,_rgba(255,255,255,0.7),transparent_58%)]',
         )}
         aria-hidden
       />

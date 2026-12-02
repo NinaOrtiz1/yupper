@@ -26,10 +26,10 @@ export function DriverHistoryPage() {
 
   return (
     <>
-      <Seo title="Historial de conductor — YUPPER" description="Servicios completados y cancelados." noindex />
+      <Seo title="Historial del repartidor — YUPPER" description="Solicitudes completadas y canceladas." noindex />
       <div className="space-y-6">
         <PageHeader
-          eyebrow="Conductor"
+          eyebrow="Repartidor"
           title="Historial"
           description="Consulta los servicios que completaste o cancelaste."
         />

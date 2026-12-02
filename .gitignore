@@ -5,6 +5,7 @@ coverage/
 .env
 .env.local
 .env.*.local
+server/backups/
 server/prisma/*.db
 server/prisma/*.db-journal
 server/uploads/*
@@ -44,4 +45,3 @@ Thumbs.db
 
 todas las imagenes/
 file.jpe
-

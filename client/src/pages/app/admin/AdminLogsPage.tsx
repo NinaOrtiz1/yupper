@@ -25,6 +25,54 @@ interface LogsResponse {
   meta: { page: number; pageSize: number; total: number; pages: number };
 }
 
+const actionLabels: Record<string, string> = {
+  ADMIN_UPDATE_USER: 'Usuario actualizado por administración',
+  ADMIN_UPDATE_MERCHANT: 'Comercio actualizado por administración',
+  APPROVE_MERCHANT: 'Comercio aprobado',
+  CREATE_CATEGORY: 'Categoría creada',
+  UPDATE_CATEGORY: 'Categoría actualizada',
+  DELETE_CATEGORY: 'Categoría eliminada',
+  CREATE_SERVICE: 'Servicio creado',
+  UPDATE_SERVICE: 'Servicio actualizado',
+  DELETE_SERVICE: 'Servicio eliminado',
+  CREATE_NEWS: 'Noticia creada',
+  UPDATE_NEWS: 'Noticia actualizada',
+  DELETE_NEWS: 'Noticia eliminada',
+  UPDATE_CONTENT: 'Contenido actualizado',
+  BROADCAST_NOTIFICATION: 'Notificación enviada',
+  UPLOAD_IMAGE: 'Imagen cargada',
+  CONTACT_MESSAGE: 'Mensaje de contacto enviado',
+  CREATE_REQUEST: 'Solicitud creada',
+  CANCEL_REQUEST: 'Solicitud cancelada',
+  REGISTER: 'Cuenta registrada',
+  LOGIN: 'Inicio de sesión',
+  LOGIN_GOOGLE: 'Inicio de sesión con Google',
+  LOGOUT: 'Cierre de sesión',
+  UPDATE_PROFILE: 'Perfil actualizado',
+  CHANGE_PASSWORD: 'Contraseña actualizada',
+  PASSWORD_RESET_REQUEST: 'Recuperación de contraseña solicitada',
+  PASSWORD_RESET: 'Contraseña restablecida',
+  UPDATE_MERCHANT: 'Comercio actualizado',
+  CREATE_PRODUCT: 'Producto creado',
+  UPDATE_PRODUCT: 'Producto actualizado',
+  DELETE_PRODUCT: 'Producto eliminado',
+  MERCHANT_UPDATE_REQUEST: 'Solicitud actualizada por comercio',
+  CLAIM_REQUEST: 'Solicitud tomada por repartidor',
+  DRIVER_UPDATE_REQUEST: 'Solicitud actualizada por repartidor',
+};
+
+const entityLabels: Record<string, string> = {
+  User: 'Usuario',
+  Merchant: 'Comercio',
+  Category: 'Categoría',
+  Service: 'Servicio',
+  NewsPost: 'Noticia',
+  SiteContent: 'Contenido del sitio',
+  Notification: 'Notificación',
+  Product: 'Producto',
+  Request: 'Solicitud',
+};
+
 function prettyMeta(meta: string | null): string | null {
   if (!meta) return null;
   try {
@@ -35,11 +83,7 @@ function prettyMeta(meta: string | null): string | null {
 }
 
 function humanAction(action: string): string {
-  return action
-    .toLowerCase()
-    .split('_')
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
+  return actionLabels[action] ?? `Acción del sistema · ${action}`;
 }
 
 export function AdminLogsPage() {
@@ -90,24 +134,24 @@ export function AdminLogsPage() {
                   <CardBody className="py-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        <span className="rounded-md bg-navy-50 px-2 py-1 font-mono text-[10px] font-bold text-navy-700 dark:bg-white/10 dark:text-slate-200">
+                        <span className="rounded-md bg-navy-50 px-2 py-1 text-xs font-semibold text-navy-700 dark:bg-white/10 dark:text-slate-200">
                           {humanAction(log.action)}
                         </span>
-                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                          {log.entity}
+                        <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                          {entityLabels[log.entity] ?? `Registro · ${log.entity}`}
                           {log.entityId ? ` · ${log.entityId}` : ''}
                         </span>
                       </div>
-                      <span className="text-[11px] text-slate-400">{formatDate(log.createdAt, true)}</span>
+                      <span className="text-xs text-slate-400">{formatDate(log.createdAt, true)}</span>
                     </div>
-                    <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
                       {log.actor
                         ? `${log.actor.firstName} ${log.actor.lastName} · ${log.actor.email}`
                         : 'Sistema / usuario eliminado'}
                       {log.ip ? ` · IP ${log.ip}` : ''}
                     </p>
                     {meta && (
-                      <pre className="mt-2 max-h-40 overflow-auto rounded-lg bg-slate-50 p-2 font-mono text-[10px] leading-4 text-slate-500 dark:bg-ink-900 dark:text-slate-400">
+                      <pre className="mt-2 max-h-40 overflow-auto rounded-lg bg-slate-50 p-2 font-mono text-xs leading-5 text-slate-500 dark:bg-ink-900 dark:text-slate-400">
                         {meta}
                       </pre>
                     )}

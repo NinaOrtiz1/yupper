@@ -1,11 +1,27 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
+import { ServiceCard } from '@/components/public/ServiceCard';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { ThemeProvider, useTheme } from '@/context/ThemeContext';
+import { HomePage } from '@/pages/public/Home';
 import { formatCurrency, initials, statusLabel, statusTone } from '@/lib/format';
 import { hasRole, roleHome } from '@/lib/roles';
-import type { User } from '@/lib/types';
+import { publicServiceStatus } from '@/lib/serviceAvailability';
+import type { ServiceFeature, User } from '@/lib/types';
+
+const service = (slug: string, status: ServiceFeature['status']): ServiceFeature => ({
+  id: slug,
+  name: slug,
+  slug,
+  shortDescription: `Descripción de ${slug}.`,
+  description: `Detalle de ${slug}.`,
+  icon: null,
+  status,
+  sortOrder: 1,
+  features: ['Información del servicio'],
+});
 
 const user = (role: User['role']): User => ({
   id: 'user-1',
@@ -41,6 +57,22 @@ describe('Button', () => {
   });
 });
 
+describe('página principal', () => {
+  it('presenta una sola marca y aclara que los mandados no están disponibles', () => {
+    render(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('heading', { level: 1, name: /Tus pedidos y mandados, más fáciles con YUPPER/ })).toBeInTheDocument();
+    expect(screen.getByText('No hay un proceso independiente para mandados ni una opción para iniciar ese tipo de encargo.')).toBeInTheDocument();
+    expect(screen.queryByText(/YUPPER Delivery|YUPPER Food|YUPPER Market|YUPPER Rides/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Comenzar' })).toHaveAttribute('href', '/crear-cuenta');
+    expect(screen.getByRole('link', { name: 'Conocer cómo funciona' })).toHaveAttribute('href', '#como-funciona');
+  });
+});
+
 describe('roles', () => {
   it('redirige cada rol a su panel', () => {
     expect(roleHome(user('CUSTOMER'))).toBe('/app');
@@ -56,6 +88,39 @@ describe('roles', () => {
     expect(hasRole(user('EDITOR'), ['ADMIN', 'EDITOR'])).toBe(true);
     expect(hasRole(user('CUSTOMER'), ['ADMIN'])).toBe(false);
     expect(hasRole(null, ['CUSTOMER'])).toBe(false);
+  });
+});
+
+describe('disponibilidad de servicios', () => {
+  it('mantiene Delivery activo y presenta los demás servicios activos como próximos', () => {
+    expect(publicServiceStatus({ slug: 'delivery', status: 'COMING_SOON' })).toBe('ACTIVE');
+    expect(publicServiceStatus({ slug: 'customer', status: 'ACTIVE' })).toBe('COMING_SOON');
+    expect(publicServiceStatus({ slug: 'food', status: 'IN_DEVELOPMENT' })).toBe('IN_DEVELOPMENT');
+    expect(publicServiceStatus({ slug: 'fleet', status: 'DISABLED' })).toBe('DISABLED');
+  });
+
+  it('no ofrece navegación en tarjetas de servicios próximos', () => {
+    render(
+      <MemoryRouter>
+        <ServiceCard service={service('food', 'COMING_SOON')} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.getByText('No disponible todavía')).toBeInTheDocument();
+  });
+
+  it('mantiene navegable únicamente la tarjeta disponible', () => {
+    render(
+      <MemoryRouter>
+        <ServiceCard service={service('delivery', 'ACTIVE')} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('link', { name: /explorar servicio/i })).toHaveAttribute(
+      'href',
+      '/servicios/delivery',
+    );
   });
 });
 
@@ -94,7 +159,7 @@ describe('formato', () => {
     expect(initials('Ana', 'Pérez')).toBe('AP');
     expect(initials()).toBe('Y');
     expect(statusLabel('IN_PROGRESS')).toBe('En curso');
-    expect(statusLabel('UNKNOWN')).toBe('UNKNOWN');
+    expect(statusLabel('UNKNOWN')).toBe('Estado desconocido');
     expect(statusTone('COMPLETED')).toBe('success');
     expect(statusTone('CANCELLED')).toBe('danger');
   });

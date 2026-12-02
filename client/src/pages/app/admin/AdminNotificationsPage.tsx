@@ -102,7 +102,7 @@ export function AdminNotificationsPage() {
                 >
                   <option value="">Todos los usuarios activos</option>
                   <option value="CUSTOMER">Clientes</option>
-                  <option value="DRIVER">Conductores</option>
+                  <option value="DRIVER">Repartidores</option>
                   <option value="MERCHANT">Comercios</option>
                   <option value="EDITOR">Editores</option>
                   <option value="ADMIN">Administradores</option>

@@ -43,7 +43,7 @@ export function Seo({
       ? title.includes('YUPPER')
         ? title
         : `${title} · YUPPER`
-      : 'YUPPER — Todo lo que necesitas, en un solo lugar';
+      : 'YUPPER — Tus pedidos y mandados, más fáciles';
     document.title = fullTitle;
 
     setMeta('meta[name="description"]', 'content', description);

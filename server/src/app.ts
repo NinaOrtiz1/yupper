@@ -6,7 +6,8 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { env } from './config/env';
 import { apiLimiter, isAllowedOrigin, verifyOrigin } from './middleware/security';
-import { errorHandler, notFoundHandler } from './lib/http';
+import { asyncHandler, errorHandler, notFoundHandler } from './lib/http';
+import { databaseCollections, databaseHealth } from './db';
 import authRoutes from './routes/auth';
 import publicRoutes from './routes/public';
 import accountRoutes from './routes/account';
@@ -64,6 +65,20 @@ app.use('/api/driver', driverRoutes);
 app.use('/api/merchant', merchantRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/uploads', uploadRoutes);
+
+app.get(
+  '/health',
+  asyncHandler(async (_req, res) => {
+    await databaseCollections();
+    await databaseHealth();
+    res.json({
+      status: 'ok',
+      service: 'yupper-api',
+      database: 'connected',
+      time: new Date().toISOString(),
+    });
+  }),
+);
 
 app.get('/api', (_req, res) => {
   res.json({

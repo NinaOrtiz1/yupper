@@ -14,13 +14,13 @@ const faqData = [
     category: 'General',
     question: '¿Qué es YUPPER?',
     answer:
-      'YUPPER es un ecosistema digital que conecta clientes, conductores y comercios. Reúne una plataforma web, una aplicación móvil en preparación y paneles específicos para cada rol.',
+      'YUPPER es una plataforma para consultar comercios y productos publicados, y enviar solicitudes desde una cuenta.',
   },
   {
     category: 'General',
-    question: '¿YUPPER Web es lo mismo que la aplicación móvil?',
+    question: '¿Puedo usar YUPPER desde el navegador?',
     answer:
-      'Comparten identidad y cuenta. YUPPER Web está disponible desde el navegador; la aplicación Android se encuentra en preparación y se anunciará cuando esté publicada.',
+      'Sí. Puedes acceder desde el navegador. La disponibilidad de la aplicación móvil se anunciará cuando exista un enlace oficial confirmado.',
   },
   {
     category: 'General',
@@ -32,7 +32,7 @@ const faqData = [
     category: 'Cuenta y acceso',
     question: '¿Cómo creo una cuenta?',
     answer:
-      'Desde la página de registro puedes crear una cuenta como cliente, conductor o comercio. Los comercios quedan sujetos a revisión administrativa antes de operar en la plataforma.',
+      'Desde la página de registro puedes crear una cuenta como cliente, repartidor o comercio. Las cuentas de repartidor y los comercios quedan sujetos a revisión administrativa.',
   },
   {
     category: 'Cuenta y acceso',
@@ -59,31 +59,31 @@ const faqData = [
       'Las sesiones tienen una duración limitada y pueden invalidarse por seguridad, por ejemplo al cambiar la contraseña o si la cuenta es suspendida. También puedes cerrar sesión manualmente.',
   },
   {
-    category: 'Servicios',
-    question: '¿Qué servicios ofrece YUPPER?',
+    category: 'Pedidos y entregas',
+    question: '¿Qué puedo solicitar desde YUPPER?',
     answer:
-      'YUPPER Customer está orientado a clientes, YUPPER Driver a conductores y YUPPER Merchant a comercios. Cada uno cuenta con un panel adaptado a su rol.',
+      'Puedes solicitar productos publicados por los comercios disponibles, incluidos alimentos o artículos de compra según su catálogo. No hay un flujo independiente para solicitar mandados.',
   },
   {
-    category: 'Servicios',
+    category: 'Pedidos y entregas',
     question: '¿Cómo envío una solicitud?',
     answer:
-      'Desde el panel de cliente puedes explorar comercios y productos, y enviar una solicitud. El estado se consulta en la sección de solicitudes y en las notificaciones de la cuenta.',
+      'Desde tu panel puedes explorar comercios, elegir un producto o enviar una solicitud general, e indicar la dirección. El estado se consulta en la sección de solicitudes y en las notificaciones.',
   },
   {
-    category: 'Servicios',
+    category: 'Pedidos y entregas',
     question: '¿Puedo cancelar una solicitud?',
     answer:
       'La cancelación está disponible mientras la solicitud no haya finalizado ni haya sido cancelada. Las condiciones exactas pueden variar según el estado del servicio.',
   },
   {
-    category: 'Servicios',
+    category: 'Pedidos y entregas',
     question: '¿Los pagos ya están habilitados?',
     answer:
       'No. Los pagos y las liquidaciones se encuentran entre las funciones previstas para etapas futuras. No se procesan cobros reales en esta versión.',
   },
   {
-    category: 'Servicios',
+    category: 'Pedidos y entregas',
     question: '¿Hay seguimiento en mapa?',
     answer:
       'La geolocalización y el seguimiento en mapa están previstos como funciones próximas. La versión actual no promete seguimiento en tiempo real.',

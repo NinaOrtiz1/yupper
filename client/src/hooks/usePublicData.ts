@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { api, queryString } from '@/lib/api';
 import { fallbackContent, fallbackServices } from '@/lib/fallbacks';
+import { isDemoModeEnabled } from '@/lib/demo';
+import { publicServiceStatus } from '@/lib/serviceAvailability';
 import type { Category, MerchantSummary, NewsPost, ServiceFeature, SiteContent } from '@/lib/types';
 
 export function useServices() {
@@ -9,7 +11,12 @@ export function useServices() {
     queryFn: () => api.get<{ services: ServiceFeature[] }>('/public/services'),
     staleTime: 5 * 60_000,
   });
-  return { ...query, services: query.data?.services?.length ? query.data.services : fallbackServices };
+  const source = query.data?.services ?? (isDemoModeEnabled() ? fallbackServices : []);
+  const services = [...new Map(source.map((service) => [service.slug, service])).values()].map((service) => ({
+    ...service,
+    status: publicServiceStatus(service),
+  }));
+  return { ...query, services };
 }
 
 export function useContent() {
@@ -18,7 +25,10 @@ export function useContent() {
     queryFn: () => api.get<{ content: SiteContent }>('/public/content'),
     staleTime: 5 * 60_000,
   });
-  return { ...query, content: query.data?.content ?? fallbackContent };
+  return {
+    ...query,
+    content: query.data?.content ?? (isDemoModeEnabled() ? fallbackContent : {}),
+  };
 }
 
 export function useNews(params: { page?: number; pageSize?: number; category?: string } = {}) {

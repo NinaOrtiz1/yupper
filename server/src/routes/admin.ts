@@ -1,6 +1,21 @@
 import { Router } from 'express';
+import type { Filter } from 'mongodb';
 import { z } from 'zod';
-import { prisma } from '../lib/prisma';
+import { databaseCollections, withTransaction } from '../db';
+import {
+  newDocumentId,
+  serializeDocument,
+  timestamps,
+  type ActivityLogDocument,
+  type CategoryDocument,
+  type Collections,
+  type MerchantDocument,
+  type NewsPostDocument,
+  type ProductDocument,
+  type ServiceDocument,
+  type ServiceRequestDocument,
+  type UserDocument,
+} from '../db/models';
 import { AppError, asyncHandler } from '../lib/http';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { logActivity } from '../lib/audit';
@@ -13,51 +28,85 @@ const requireContentAccess = requireRole('ADMIN', 'EDITOR');
 
 router.use(requireAuth);
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function asId<T extends { _id: string }>(document: T) {
+  return serializeDocument(document);
+}
+
+async function usersById(collections: Collections, ids: string[]) {
+  if (!ids.length) return new Map<string, UserDocument>();
+  const users = await collections.users.find({ _id: { $in: ids } }).toArray();
+  return new Map(users.map((user) => [user._id, user]));
+}
+
+async function merchantsById(collections: Collections, ids: string[]) {
+  if (!ids.length) return new Map<string, MerchantDocument>();
+  const merchants = await collections.merchants.find({ _id: { $in: ids } }).toArray();
+  return new Map(merchants.map((merchant) => [merchant._id, merchant]));
+}
+
+async function productsById(collections: Collections, ids: string[]) {
+  if (!ids.length) return new Map<string, ProductDocument>();
+  const products = await collections.products.find({ _id: { $in: ids } }).toArray();
+  return new Map(products.map((product) => [product._id, product]));
+}
+
 router.get(
   '/stats',
   requireAdmin,
   asyncHandler(async (_req, res) => {
-    const [
-      usersByRole,
-      merchantsByStatus,
-      requestsByStatus,
-      products,
-      newContacts,
-      publishedNews,
-      recentLogs,
-      recentRequests,
-    ] = await Promise.all([
-      prisma.user.groupBy({ by: ['role'], _count: { _all: true } }),
-      prisma.merchant.groupBy({ by: ['status'], _count: { _all: true } }),
-      prisma.serviceRequest.groupBy({ by: ['status'], _count: { _all: true } }),
-      prisma.product.count(),
-      prisma.contactMessage.count({ where: { status: 'NEW' } }),
-      prisma.newsPost.count({ where: { status: 'PUBLISHED' } }),
-      prisma.activityLog.findMany({
-        orderBy: { createdAt: 'desc' },
-        take: 8,
-        include: { actor: { select: { firstName: true, lastName: true, email: true } } },
-      }),
-      prisma.serviceRequest.findMany({
-        orderBy: { createdAt: 'desc' },
-        take: 6,
-        include: {
-          customer: { select: { firstName: true, lastName: true } },
-          merchant: { select: { name: true } },
-        },
-      }),
-    ]);
+    const collections = await databaseCollections();
+    const [usersByRole, merchantsByStatus, requestsByStatus, products, newContacts, publishedNews, logs, requests] =
+      await Promise.all([
+        collections.users.aggregate<{ _id: string; count: number }>([
+          { $group: { _id: '$role', count: { $sum: 1 } } },
+        ]).toArray(),
+        collections.merchants.aggregate<{ _id: string; count: number }>([
+          { $group: { _id: '$status', count: { $sum: 1 } } },
+        ]).toArray(),
+        collections.serviceRequests.aggregate<{ _id: string; count: number }>([
+          { $group: { _id: '$status', count: { $sum: 1 } } },
+        ]).toArray(),
+        collections.products.countDocuments(),
+        collections.contactMessages.countDocuments({ status: 'NEW' }),
+        collections.newsPosts.countDocuments({ status: 'PUBLISHED' }),
+        collections.activityLogs.find().sort({ createdAt: -1 }).limit(8).toArray(),
+        collections.serviceRequests.find().sort({ createdAt: -1 }).limit(6).toArray(),
+      ]);
+    const actors = await usersById(collections, logs.flatMap((log) => (log.actorId ? [log.actorId] : [])));
+    const customers = await usersById(collections, requests.map((request) => request.customerId));
+    const requestMerchants = await merchantsById(
+      collections,
+      requests.flatMap((request) => (request.merchantId ? [request.merchantId] : [])),
+    );
     res.json({
       stats: {
-        usersByRole: Object.fromEntries(usersByRole.map((r) => [r.role, r._count._all])),
-        merchantsByStatus: Object.fromEntries(merchantsByStatus.map((r) => [r.status, r._count._all])),
-        requestsByStatus: Object.fromEntries(requestsByStatus.map((r) => [r.status, r._count._all])),
+        usersByRole: Object.fromEntries(usersByRole.map(({ _id, count }) => [_id, count])),
+        merchantsByStatus: Object.fromEntries(merchantsByStatus.map(({ _id, count }) => [_id, count])),
+        requestsByStatus: Object.fromEntries(requestsByStatus.map(({ _id, count }) => [_id, count])),
         products,
         newContacts,
         publishedNews,
       },
-      recentLogs,
-      recentRequests,
+      recentLogs: logs.map((log) => {
+        const actor = log.actorId ? actors.get(log.actorId) : undefined;
+        return {
+          ...asId(log),
+          actor: actor ? { firstName: actor.firstName, lastName: actor.lastName, email: actor.email } : null,
+        };
+      }),
+      recentRequests: requests.map((request) => {
+        const customer = customers.get(request.customerId);
+        const merchant = request.merchantId ? requestMerchants.get(request.merchantId) : undefined;
+        return {
+          ...asId(request),
+          customer: customer ? { firstName: customer.firstName, lastName: customer.lastName } : null,
+          merchant: merchant ? { name: merchant.name } : null,
+        };
+      }),
     });
   }),
 );
@@ -70,42 +119,47 @@ router.get(
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
     const role = typeof req.query.role === 'string' ? req.query.role : '';
     const status = typeof req.query.status === 'string' ? req.query.status : '';
-    const where = {
-      ...(role ? { role } : {}),
-      ...(status ? { status } : {}),
+    const where: Filter<UserDocument> = {
+      ...(role ? { role: role as UserDocument['role'] } : {}),
+      ...(status ? { status: status as UserDocument['status'] } : {}),
       ...(search
         ? {
-            OR: [
-              { email: { contains: search } },
-              { firstName: { contains: search } },
-              { lastName: { contains: search } },
+            $or: [
+              { email: { $regex: escapeRegex(search), $options: 'i' } },
+              { firstName: { $regex: escapeRegex(search), $options: 'i' } },
+              { lastName: { $regex: escapeRegex(search), $options: 'i' } },
             ],
           }
         : {}),
     };
+    const collections = await databaseCollections();
     const [users, total] = await Promise.all([
-      prisma.user.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take,
-        select: {
-          id: true,
-          email: true,
-          firstName: true,
-          lastName: true,
-          phone: true,
-          role: true,
-          status: true,
-          isAvailable: true,
-          createdAt: true,
-          lastLoginAt: true,
-          merchant: { select: { id: true, name: true, status: true } },
-        },
-      }),
-      prisma.user.count({ where }),
+      collections.users.find(where).sort({ createdAt: -1 }).skip(skip).limit(take).toArray(),
+      collections.users.countDocuments(where),
     ]);
-    res.json({ users, meta: { page, pageSize, total, pages: Math.ceil(total / pageSize) } });
+    const merchantRows = await collections.merchants
+      .find({ ownerId: { $in: users.map((user) => user._id) } })
+      .toArray();
+    const merchants = new Map(merchantRows.map((merchant) => [merchant.ownerId, merchant]));
+    res.json({
+      users: users.map((user) => {
+        const merchant = merchants.get(user._id);
+        return {
+          id: user._id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          phone: user.phone,
+          role: user.role,
+          status: user.status,
+          isAvailable: user.isAvailable,
+          createdAt: user.createdAt,
+          lastLoginAt: user.lastLoginAt,
+          merchant: merchant ? { id: merchant._id, name: merchant.name, status: merchant.status } : null,
+        };
+      }),
+      meta: { page, pageSize, total, pages: Math.ceil(total / pageSize) },
+    });
   }),
 );
 
@@ -119,71 +173,87 @@ router.patch(
   requireAdmin,
   asyncHandler(async (req, res) => {
     const data = updateUserSchema.parse(req.body);
-    const target = await prisma.user.findUnique({
-      where: { id: req.params.id },
-      include: { merchant: true },
-    });
+    const collections = await databaseCollections();
+    const target = await collections.users.findOne({ _id: req.params.id });
     if (!target) throw new AppError(404, 'Usuario no encontrado.', 'NOT_FOUND');
-
-    if (target.id === req.user!.id && (data.role || data.status)) {
+    const merchant = await collections.merchants.findOne({ ownerId: target._id });
+    if (target._id === req.user!.id && (data.role || data.status)) {
       throw new AppError(400, 'No puedes cambiar tu propio rol o estado.', 'SELF_UPDATE_FORBIDDEN');
     }
 
     if (target.role === 'ADMIN' && (data.role !== 'ADMIN' || data.status === 'SUSPENDED')) {
-      const admins = await prisma.user.count({ where: { role: 'ADMIN', status: 'ACTIVE' } });
+      const admins = await collections.users.countDocuments({ role: 'ADMIN', status: 'ACTIVE' });
       if (admins <= 1) {
         throw new AppError(400, 'Debe existir al menos un administrador activo.', 'LAST_ADMIN');
       }
     }
 
-    const roleChanged = data.role && data.role !== target.role;
-    const updated = await prisma.$transaction(async (tx) => {
-      if (roleChanged && data.role === 'MERCHANT' && !target.merchant) {
+    const roleChanged = data.role !== undefined && data.role !== target.role;
+    const updated = await withTransaction(async (tx, session) => {
+      if (roleChanged && data.role === 'MERCHANT' && !merchant) {
         const base = slugify(`${target.firstName}-${target.lastName}`) || `comercio-${Date.now()}`;
         let slug = base;
         let n = 1;
-        while (await tx.merchant.findUnique({ where: { slug } })) slug = `${base}-${n++}`;
-        await tx.merchant.create({
-          data: {
-            ownerId: target.id,
+        while (await tx.merchants.findOne({ slug }, { session })) slug = `${base}-${n++}`;
+        const now = timestamps();
+        await tx.merchants.insertOne(
+          {
+            _id: newDocumentId(),
+            ownerId: target._id,
             name: `${target.firstName} ${target.lastName}`,
             slug,
+            description: null,
             category: 'General',
+            address: null,
+            phone: null,
+            logoUrl: null,
+            coverUrl: null,
             status: 'PENDING',
+            isOpen: true,
+            ...now,
           },
-        });
+          { session },
+        );
       }
-      return tx.user.update({
-        where: { id: target.id },
-        data: {
-          ...(data.role ? { role: data.role } : {}),
-          ...(data.status ? { status: data.status } : {}),
-          ...(data.status === 'SUSPENDED' || roleChanged ? { tokenVersion: { increment: 1 } } : {}),
+      await tx.users.updateOne(
+        { _id: target._id },
+        {
+          $set: {
+            ...(data.role ? { role: data.role } : {}),
+            ...(data.status ? { status: data.status } : {}),
+            updatedAt: new Date(),
+          },
+          ...(data.status === 'SUSPENDED' || roleChanged ? { $inc: { tokenVersion: 1 } } : {}),
         },
-        select: {
-          id: true,
-          email: true,
-          firstName: true,
-          lastName: true,
-          role: true,
-          status: true,
-        },
-      });
+        { session },
+      );
+      const user = await tx.users.findOne({ _id: target._id }, { session });
+      if (!user) throw new AppError(404, 'Usuario no encontrado.', 'NOT_FOUND');
+      return {
+        id: user._id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        role: user.role,
+        status: user.status,
+      };
     });
 
-    await prisma.notification.create({
-      data: {
-        userId: target.id,
-        title: 'Tu cuenta fue actualizada',
-        body: `Un administrador actualizó tu cuenta. Rol: ${updated.role}. Estado: ${updated.status}.`,
-        type: 'INFO',
-      },
+    await collections.notifications.insertOne({
+      _id: newDocumentId(),
+      userId: target._id,
+      title: 'Tu cuenta fue actualizada',
+      body: `Un administrador actualizó tu cuenta. Rol: ${updated.role}. Estado: ${updated.status}.`,
+      type: 'INFO',
+      link: null,
+      read: false,
+      createdAt: new Date(),
     });
     await logActivity({
       actorId: req.user!.id,
       action: 'ADMIN_UPDATE_USER',
       entity: 'User',
-      entityId: target.id,
+      entityId: target._id,
       meta: data,
       ip: req.ip,
     });
@@ -198,26 +268,58 @@ router.get(
     const { page, pageSize, skip, take } = pagination(req.query as Record<string, unknown>);
     const status = typeof req.query.status === 'string' ? req.query.status : '';
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
-    const where = {
-      ...(status ? { status } : {}),
+    const where: Filter<MerchantDocument> = {
+      ...(status ? { status: status as MerchantDocument['status'] } : {}),
       ...(search
-        ? { OR: [{ name: { contains: search } }, { category: { contains: search } }] }
+        ? {
+            $or: [
+              { name: { $regex: escapeRegex(search), $options: 'i' } },
+              { category: { $regex: escapeRegex(search), $options: 'i' } },
+            ],
+          }
         : {}),
     };
+    const collections = await databaseCollections();
     const [merchants, total] = await Promise.all([
-      prisma.merchant.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take,
-        include: {
-          owner: { select: { id: true, email: true, firstName: true, lastName: true, status: true } },
-          _count: { select: { products: true, requests: true } },
-        },
-      }),
-      prisma.merchant.count({ where }),
+      collections.merchants.find(where).sort({ createdAt: -1 }).skip(skip).limit(take).toArray(),
+      collections.merchants.countDocuments(where),
     ]);
-    res.json({ merchants, meta: { page, pageSize, total, pages: Math.ceil(total / pageSize) } });
+    const owners = await usersById(collections, merchants.map((merchant) => merchant.ownerId));
+    const merchantIds = merchants.map((merchant) => merchant._id);
+    const [productCounts, requestCounts] = await Promise.all([
+      collections.products.aggregate<{ _id: string; count: number }>([
+        { $match: { merchantId: { $in: merchantIds } } },
+        { $group: { _id: '$merchantId', count: { $sum: 1 } } },
+      ]).toArray(),
+      collections.serviceRequests.aggregate<{ _id: string; count: number }>([
+        { $match: { merchantId: { $in: merchantIds } } },
+        { $group: { _id: '$merchantId', count: { $sum: 1 } } },
+      ]).toArray(),
+    ]);
+    const productCountByMerchant = new Map(productCounts.map(({ _id, count }) => [_id, count]));
+    const requestCountByMerchant = new Map(requestCounts.map(({ _id, count }) => [_id, count]));
+    res.json({
+      merchants: merchants.map((merchant) => {
+        const owner = owners.get(merchant.ownerId);
+        return {
+          ...asId(merchant),
+          owner: owner
+            ? {
+                id: owner._id,
+                email: owner.email,
+                firstName: owner.firstName,
+                lastName: owner.lastName,
+                status: owner.status,
+              }
+            : null,
+          _count: {
+            products: productCountByMerchant.get(merchant._id) ?? 0,
+            requests: requestCountByMerchant.get(merchant._id) ?? 0,
+          },
+        };
+      }),
+      meta: { page, pageSize, total, pages: Math.ceil(total / pageSize) },
+    });
   }),
 );
 
@@ -234,39 +336,53 @@ router.patch(
   requireAdmin,
   asyncHandler(async (req, res) => {
     const data = merchantAdminSchema.parse(req.body);
-    const merchant = await prisma.merchant.findUnique({ where: { id: req.params.id } });
+    const collections = await databaseCollections();
+    const merchant = await collections.merchants.findOne({ _id: req.params.id });
     if (!merchant) throw new AppError(404, 'Comercio no encontrado.', 'NOT_FOUND');
-    const updated = await prisma.merchant.update({
-      where: { id: merchant.id },
-      data: {
-        ...(data.status ? { status: data.status } : {}),
-        ...(data.name ? { name: data.name } : {}),
-        ...(data.category ? { category: data.category } : {}),
-        ...(data.address !== undefined ? { address: data.address || null } : {}),
-        ...(data.isOpen !== undefined ? { isOpen: data.isOpen } : {}),
-      },
-    });
-    if (data.status && data.status !== merchant.status) {
-      await prisma.notification.create({
-        data: {
-          userId: merchant.ownerId,
-          title: 'Estado de comercio actualizado',
-          body:
-            data.status === 'APPROVED'
-              ? 'Tu comercio fue aprobado. Ya puedes publicar productos en YUPPER.'
-              : data.status === 'SUSPENDED'
-                ? 'Tu comercio fue suspendido. Revisa el centro de ayuda.'
-                : 'El estado de tu comercio cambió a pendiente de revisión.',
-          type: data.status === 'APPROVED' ? 'SUCCESS' : 'WARNING',
-          link: '/app/negocio',
+    const updated = await withTransaction(async (tx, session) => {
+      await tx.merchants.updateOne(
+        { _id: merchant._id },
+        {
+          $set: {
+            ...(data.status ? { status: data.status } : {}),
+            ...(data.name ? { name: data.name } : {}),
+            ...(data.category ? { category: data.category } : {}),
+            ...(data.address !== undefined ? { address: data.address || null } : {}),
+            ...(data.isOpen !== undefined ? { isOpen: data.isOpen } : {}),
+            updatedAt: new Date(),
+          },
         },
-      });
-    }
+        { session },
+      );
+      if (data.status && data.status !== merchant.status) {
+        await tx.notifications.insertOne(
+          {
+            _id: newDocumentId(),
+            userId: merchant.ownerId,
+            title: 'Estado de comercio actualizado',
+            body:
+              data.status === 'APPROVED'
+                ? 'Tu comercio fue aprobado. Ya puedes publicar productos en YUPPER.'
+                : data.status === 'SUSPENDED'
+                  ? 'Tu comercio fue suspendido. Revisa el centro de ayuda.'
+                  : 'El estado de tu comercio cambió a pendiente de revisión.',
+            type: data.status === 'APPROVED' ? 'SUCCESS' : 'WARNING',
+            link: '/app/negocio',
+            read: false,
+            createdAt: new Date(),
+          },
+          { session },
+        );
+      }
+      const result = await tx.merchants.findOne({ _id: merchant._id }, { session });
+      if (!result) throw new AppError(404, 'Comercio no encontrado.', 'NOT_FOUND');
+      return asId(result);
+    });
     await logActivity({
       actorId: req.user!.id,
       action: 'ADMIN_UPDATE_MERCHANT',
       entity: 'Merchant',
-      entityId: merchant.id,
+      entityId: merchant._id,
       meta: data,
       ip: req.ip,
     });
@@ -285,11 +401,19 @@ router.get(
   '/categories',
   requireContentAccess,
   asyncHandler(async (_req, res) => {
-    const categories = await prisma.category.findMany({
-      orderBy: { name: 'asc' },
-      include: { _count: { select: { products: true } } },
+    const collections = await databaseCollections();
+    const categories = await collections.categories.find().sort({ name: 1 }).toArray();
+    const counts = await collections.products.aggregate<{ _id: string; count: number }>([
+      { $match: { categoryId: { $in: categories.map((category) => category._id) } } },
+      { $group: { _id: '$categoryId', count: { $sum: 1 } } },
+    ]).toArray();
+    const countByCategory = new Map(counts.map(({ _id, count }) => [_id, count]));
+    res.json({
+      categories: categories.map((category) => ({
+        ...asId(category),
+        _count: { products: countByCategory.get(category._id) ?? 0 },
+      })),
     });
-    res.json({ categories });
   }),
 );
 
@@ -298,18 +422,21 @@ router.post(
   requireContentAccess,
   asyncHandler(async (req, res) => {
     const data = categorySchema.parse(req.body);
-    const slug = await uniqueSlug('category', data.name);
-    const category = await prisma.category.create({
-      data: {
-        name: data.name,
-        slug,
-        description: data.description || null,
-        icon: data.icon || null,
-        active: data.active ?? true,
-      },
-    });
-    await logActivity({ actorId: req.user!.id, action: 'CREATE_CATEGORY', entity: 'Category', entityId: category.id, ip: req.ip });
-    res.status(201).json({ category });
+    const collections = await databaseCollections();
+    const slug = await uniqueSlug(collections, 'category', data.name);
+    const category: CategoryDocument = {
+      _id: newDocumentId(),
+      name: data.name,
+      slug,
+      description: data.description || null,
+      icon: data.icon || null,
+      active: data.active ?? true,
+      ...timestamps(),
+    };
+    await collections.categories.insertOne(category);
+    const serialized = asId(category);
+    await logActivity({ actorId: req.user!.id, action: 'CREATE_CATEGORY', entity: 'Category', entityId: category._id, ip: req.ip });
+    res.status(201).json({ category: serialized });
   }),
 );
 
@@ -318,19 +445,26 @@ router.patch(
   requireContentAccess,
   asyncHandler(async (req, res) => {
     const data = categorySchema.partial().parse(req.body);
-    const existing = await prisma.category.findUnique({ where: { id: req.params.id } });
+    const collections = await databaseCollections();
+    const existing = await collections.categories.findOne({ _id: req.params.id });
     if (!existing) throw new AppError(404, 'Categoría no encontrada.', 'NOT_FOUND');
-    const category = await prisma.category.update({
-      where: { id: existing.id },
-      data: {
-        ...(data.name ? { name: data.name, slug: await uniqueSlug('category', data.name, existing.id) } : {}),
-        ...(data.description !== undefined ? { description: data.description || null } : {}),
-        ...(data.icon !== undefined ? { icon: data.icon || null } : {}),
-        ...(data.active !== undefined ? { active: data.active } : {}),
+    const slug = data.name ? await uniqueSlug(collections, 'category', data.name, existing._id) : undefined;
+    await collections.categories.updateOne(
+      { _id: existing._id },
+      {
+        $set: {
+          ...(data.name ? { name: data.name, slug } : {}),
+          ...(data.description !== undefined ? { description: data.description || null } : {}),
+          ...(data.icon !== undefined ? { icon: data.icon || null } : {}),
+          ...(data.active !== undefined ? { active: data.active } : {}),
+          updatedAt: new Date(),
+        },
       },
-    });
-    await logActivity({ actorId: req.user!.id, action: 'UPDATE_CATEGORY', entity: 'Category', entityId: category.id, ip: req.ip });
-    res.json({ category });
+    );
+    const category = await collections.categories.findOne({ _id: existing._id });
+    if (!category) throw new AppError(404, 'Categoría no encontrada.', 'NOT_FOUND');
+    await logActivity({ actorId: req.user!.id, action: 'UPDATE_CATEGORY', entity: 'Category', entityId: category._id, ip: req.ip });
+    res.json({ category: asId(category) });
   }),
 );
 
@@ -338,10 +472,14 @@ router.delete(
   '/categories/:id',
   requireContentAccess,
   asyncHandler(async (req, res) => {
-    const existing = await prisma.category.findUnique({ where: { id: req.params.id } });
+    const collections = await databaseCollections();
+    const existing = await collections.categories.findOne({ _id: req.params.id });
     if (!existing) throw new AppError(404, 'Categoría no encontrada.', 'NOT_FOUND');
-    await prisma.category.delete({ where: { id: existing.id } });
-    await logActivity({ actorId: req.user!.id, action: 'DELETE_CATEGORY', entity: 'Category', entityId: existing.id, ip: req.ip });
+    await withTransaction(async (tx, session) => {
+      await tx.products.updateMany({ categoryId: existing._id }, { $set: { categoryId: null, updatedAt: new Date() } }, { session });
+      await tx.categories.deleteOne({ _id: existing._id }, { session });
+    });
+    await logActivity({ actorId: req.user!.id, action: 'DELETE_CATEGORY', entity: 'Category', entityId: existing._id, ip: req.ip });
     res.json({ ok: true });
   }),
 );
@@ -360,10 +498,9 @@ router.get(
   '/services',
   requireContentAccess,
   asyncHandler(async (_req, res) => {
-    const services = await prisma.service.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] });
-    res.json({
-      services: services.map((s) => ({ ...s, features: parseFeatures(s.features) })),
-    });
+    const collections = await databaseCollections();
+    const services = await collections.services.find().sort({ sortOrder: 1, name: 1 }).toArray();
+    res.json({ services: services.map((service) => ({ ...asId(service), features: parseFeatures(service.features) })) });
   }),
 );
 
@@ -372,21 +509,23 @@ router.post(
   requireContentAccess,
   asyncHandler(async (req, res) => {
     const data = serviceSchema.parse(req.body);
-    const slug = await uniqueSlug('service', data.name);
-    const service = await prisma.service.create({
-      data: {
-        name: data.name,
-        slug,
-        shortDescription: data.shortDescription,
-        description: data.description,
-        icon: data.icon || null,
-        status: data.status ?? 'ACTIVE',
-        sortOrder: data.sortOrder ?? 0,
-        features: JSON.stringify(data.features ?? []),
-      },
-    });
-    await logActivity({ actorId: req.user!.id, action: 'CREATE_SERVICE', entity: 'Service', entityId: service.id, ip: req.ip });
-    res.status(201).json({ service: { ...service, features: parseFeatures(service.features) } });
+    const collections = await databaseCollections();
+    const slug = await uniqueSlug(collections, 'service', data.name);
+    const service: ServiceDocument = {
+      _id: newDocumentId(),
+      name: data.name,
+      slug,
+      shortDescription: data.shortDescription,
+      description: data.description,
+      icon: data.icon || null,
+      status: data.status ?? 'ACTIVE',
+      sortOrder: data.sortOrder ?? 0,
+      features: JSON.stringify(data.features ?? []),
+      ...timestamps(),
+    };
+    await collections.services.insertOne(service);
+    await logActivity({ actorId: req.user!.id, action: 'CREATE_SERVICE', entity: 'Service', entityId: service._id, ip: req.ip });
+    res.status(201).json({ service: { ...asId(service), features: parseFeatures(service.features) } });
   }),
 );
 
@@ -395,22 +534,29 @@ router.patch(
   requireContentAccess,
   asyncHandler(async (req, res) => {
     const data = serviceSchema.partial().parse(req.body);
-    const existing = await prisma.service.findUnique({ where: { id: req.params.id } });
+    const collections = await databaseCollections();
+    const existing = await collections.services.findOne({ _id: req.params.id });
     if (!existing) throw new AppError(404, 'Servicio no encontrado.', 'NOT_FOUND');
-    const service = await prisma.service.update({
-      where: { id: existing.id },
-      data: {
-        ...(data.name ? { name: data.name, slug: await uniqueSlug('service', data.name, existing.id) } : {}),
-        ...(data.shortDescription ? { shortDescription: data.shortDescription } : {}),
-        ...(data.description ? { description: data.description } : {}),
-        ...(data.icon !== undefined ? { icon: data.icon || null } : {}),
-        ...(data.status ? { status: data.status } : {}),
-        ...(data.sortOrder !== undefined ? { sortOrder: data.sortOrder } : {}),
-        ...(data.features ? { features: JSON.stringify(data.features) } : {}),
+    const slug = data.name ? await uniqueSlug(collections, 'service', data.name, existing._id) : undefined;
+    await collections.services.updateOne(
+      { _id: existing._id },
+      {
+        $set: {
+          ...(data.name ? { name: data.name, slug } : {}),
+          ...(data.shortDescription ? { shortDescription: data.shortDescription } : {}),
+          ...(data.description ? { description: data.description } : {}),
+          ...(data.icon !== undefined ? { icon: data.icon || null } : {}),
+          ...(data.status ? { status: data.status } : {}),
+          ...(data.sortOrder !== undefined ? { sortOrder: data.sortOrder } : {}),
+          ...(data.features ? { features: JSON.stringify(data.features) } : {}),
+          updatedAt: new Date(),
+        },
       },
-    });
-    await logActivity({ actorId: req.user!.id, action: 'UPDATE_SERVICE', entity: 'Service', entityId: service.id, ip: req.ip });
-    res.json({ service: { ...service, features: parseFeatures(service.features) } });
+    );
+    const service = await collections.services.findOne({ _id: existing._id });
+    if (!service) throw new AppError(404, 'Servicio no encontrado.', 'NOT_FOUND');
+    await logActivity({ actorId: req.user!.id, action: 'UPDATE_SERVICE', entity: 'Service', entityId: service._id, ip: req.ip });
+    res.json({ service: { ...asId(service), features: parseFeatures(service.features) } });
   }),
 );
 
@@ -418,10 +564,11 @@ router.delete(
   '/services/:id',
   requireContentAccess,
   asyncHandler(async (req, res) => {
-    const existing = await prisma.service.findUnique({ where: { id: req.params.id } });
+    const collections = await databaseCollections();
+    const existing = await collections.services.findOne({ _id: req.params.id });
     if (!existing) throw new AppError(404, 'Servicio no encontrado.', 'NOT_FOUND');
-    await prisma.service.delete({ where: { id: existing.id } });
-    await logActivity({ actorId: req.user!.id, action: 'DELETE_SERVICE', entity: 'Service', entityId: existing.id, ip: req.ip });
+    await collections.services.deleteOne({ _id: existing._id });
+    await logActivity({ actorId: req.user!.id, action: 'DELETE_SERVICE', entity: 'Service', entityId: existing._id, ip: req.ip });
     res.json({ ok: true });
   }),
 );
@@ -439,16 +586,22 @@ router.get(
   requireContentAccess,
   asyncHandler(async (req, res) => {
     const { page, pageSize, skip, take } = pagination(req.query as Record<string, unknown>);
+    const collections = await databaseCollections();
     const [posts, total] = await Promise.all([
-      prisma.newsPost.findMany({
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take,
-        include: { author: { select: { firstName: true, lastName: true } } },
-      }),
-      prisma.newsPost.count(),
+      collections.newsPosts.find().sort({ createdAt: -1 }).skip(skip).limit(take).toArray(),
+      collections.newsPosts.countDocuments(),
     ]);
-    res.json({ posts, meta: { page, pageSize, total, pages: Math.ceil(total / pageSize) } });
+    const authors = await usersById(collections, posts.flatMap((post) => (post.authorId ? [post.authorId] : [])));
+    res.json({
+      posts: posts.map((post) => {
+        const author = post.authorId ? authors.get(post.authorId) : undefined;
+        return {
+          ...asId(post),
+          author: author ? { firstName: author.firstName, lastName: author.lastName } : null,
+        };
+      }),
+      meta: { page, pageSize, total, pages: Math.ceil(total / pageSize) },
+    });
   }),
 );
 
@@ -457,21 +610,23 @@ router.post(
   requireContentAccess,
   asyncHandler(async (req, res) => {
     const data = newsSchema.parse(req.body);
-    const slug = await uniqueSlug('newsPost', data.title);
-    const post = await prisma.newsPost.create({
-      data: {
-        title: data.title,
-        slug,
-        excerpt: data.excerpt,
-        body: data.body,
-        category: data.category || 'Novedades',
-        status: data.status ?? 'DRAFT',
-        publishedAt: data.status === 'PUBLISHED' ? new Date() : null,
-        authorId: req.user!.id,
-      },
-    });
-    await logActivity({ actorId: req.user!.id, action: 'CREATE_NEWS', entity: 'NewsPost', entityId: post.id, ip: req.ip });
-    res.status(201).json({ post });
+    const collections = await databaseCollections();
+    const slug = await uniqueSlug(collections, 'newsPost', data.title);
+    const post: NewsPostDocument = {
+      _id: newDocumentId(),
+      title: data.title,
+      slug,
+      excerpt: data.excerpt,
+      body: data.body,
+      category: data.category || 'Novedades',
+      status: data.status ?? 'DRAFT',
+      publishedAt: data.status === 'PUBLISHED' ? new Date() : null,
+      authorId: req.user!.id,
+      ...timestamps(),
+    };
+    await collections.newsPosts.insertOne(post);
+    await logActivity({ actorId: req.user!.id, action: 'CREATE_NEWS', entity: 'NewsPost', entityId: post._id, ip: req.ip });
+    res.status(201).json({ post: asId(post) });
   }),
 );
 
@@ -480,28 +635,32 @@ router.patch(
   requireContentAccess,
   asyncHandler(async (req, res) => {
     const data = newsSchema.partial().parse(req.body);
-    const existing = await prisma.newsPost.findUnique({ where: { id: req.params.id } });
+    const collections = await databaseCollections();
+    const existing = await collections.newsPosts.findOne({ _id: req.params.id });
     if (!existing) throw new AppError(404, 'Publicación no encontrada.', 'NOT_FOUND');
-    const post = await prisma.newsPost.update({
-      where: { id: existing.id },
-      data: {
-        ...(data.title
-          ? { title: data.title, slug: await uniqueSlug('newsPost', data.title, existing.id) }
-          : {}),
-        ...(data.excerpt ? { excerpt: data.excerpt } : {}),
-        ...(data.body ? { body: data.body } : {}),
-        ...(data.category ? { category: data.category } : {}),
-        ...(data.status
-          ? {
-              status: data.status,
-              publishedAt:
-                data.status === 'PUBLISHED' ? existing.publishedAt ?? new Date() : existing.publishedAt,
-            }
-          : {}),
+    const slug = data.title ? await uniqueSlug(collections, 'newsPost', data.title, existing._id) : undefined;
+    await collections.newsPosts.updateOne(
+      { _id: existing._id },
+      {
+        $set: {
+          ...(data.title ? { title: data.title, slug } : {}),
+          ...(data.excerpt ? { excerpt: data.excerpt } : {}),
+          ...(data.body ? { body: data.body } : {}),
+          ...(data.category ? { category: data.category } : {}),
+          ...(data.status
+            ? {
+                status: data.status,
+                publishedAt: data.status === 'PUBLISHED' ? existing.publishedAt ?? new Date() : existing.publishedAt,
+              }
+            : {}),
+          updatedAt: new Date(),
+        },
       },
-    });
-    await logActivity({ actorId: req.user!.id, action: 'UPDATE_NEWS', entity: 'NewsPost', entityId: post.id, ip: req.ip });
-    res.json({ post });
+    );
+    const post = await collections.newsPosts.findOne({ _id: existing._id });
+    if (!post) throw new AppError(404, 'Publicación no encontrada.', 'NOT_FOUND');
+    await logActivity({ actorId: req.user!.id, action: 'UPDATE_NEWS', entity: 'NewsPost', entityId: post._id, ip: req.ip });
+    res.json({ post: asId(post) });
   }),
 );
 
@@ -509,10 +668,11 @@ router.delete(
   '/news/:id',
   requireContentAccess,
   asyncHandler(async (req, res) => {
-    const existing = await prisma.newsPost.findUnique({ where: { id: req.params.id } });
+    const collections = await databaseCollections();
+    const existing = await collections.newsPosts.findOne({ _id: req.params.id });
     if (!existing) throw new AppError(404, 'Publicación no encontrada.', 'NOT_FOUND');
-    await prisma.newsPost.delete({ where: { id: existing.id } });
-    await logActivity({ actorId: req.user!.id, action: 'DELETE_NEWS', entity: 'NewsPost', entityId: existing.id, ip: req.ip });
+    await collections.newsPosts.deleteOne({ _id: existing._id });
+    await logActivity({ actorId: req.user!.id, action: 'DELETE_NEWS', entity: 'NewsPost', entityId: existing._id, ip: req.ip });
     res.json({ ok: true });
   }),
 );
@@ -521,36 +681,43 @@ router.get(
   '/content',
   requireContentAccess,
   asyncHandler(async (_req, res) => {
-    const rows = await prisma.siteContent.findMany({ orderBy: { key: 'asc' } });
+    const collections = await databaseCollections();
+    const rows = await collections.siteContent.find().sort({ key: 1 }).toArray();
     res.json({
-      content: rows.map((r) => ({
-        key: r.key,
-        value: parseJson(r.value),
-        raw: r.value,
-        updatedAt: r.updatedAt,
+      content: rows.map((row) => ({
+        key: row.key,
+        value: parseJson(row.value),
+        raw: row.value,
+        updatedAt: row.updatedAt,
       })),
     });
   }),
 );
 
-const contentSchema = z.object({
-  value: z.unknown(),
-});
+const contentSchema = z.object({ value: z.unknown() });
 
 router.put(
   '/content/:key',
   requireContentAccess,
   asyncHandler(async (req, res) => {
-    const key = z
-      .string()
-      .regex(/^[a-z][a-zA-Z0-9_]{1,60}$/, 'Clave inválida.')
-      .parse(req.params.key);
+    const key = z.string().regex(/^[a-z][a-zA-Z0-9_]{1,60}$/, 'Clave inválida.').parse(req.params.key);
     const { value } = contentSchema.parse(req.body);
-    const row = await prisma.siteContent.upsert({
-      where: { key },
-      create: { key, value: JSON.stringify(value) },
-      update: { value: JSON.stringify(value) },
-    });
+    const collections = await databaseCollections();
+    const serializedValue = JSON.stringify(value);
+    const existing = await collections.siteContent.findOne({ key });
+    const now = timestamps();
+    if (existing) {
+      await collections.siteContent.updateOne({ _id: existing._id }, { $set: { value: serializedValue, updatedAt: now.updatedAt } });
+    } else {
+      await collections.siteContent.insertOne({
+        _id: newDocumentId(),
+        key,
+        value: serializedValue,
+        ...now,
+      });
+    }
+    const row = await collections.siteContent.findOne({ key });
+    if (!row) throw new Error('No fue posible guardar el contenido.');
     await logActivity({ actorId: req.user!.id, action: 'UPDATE_CONTENT', entity: 'SiteContent', entityId: key, ip: req.ip });
     res.json({ content: { key: row.key, value: parseJson(row.value), updatedAt: row.updatedAt } });
   }),
@@ -562,12 +729,13 @@ router.get(
   asyncHandler(async (req, res) => {
     const { page, pageSize, skip, take } = pagination(req.query as Record<string, unknown>);
     const status = typeof req.query.status === 'string' ? req.query.status : '';
-    const where = status ? { status } : {};
+    const where = status ? { status: status as 'NEW' | 'READ' | 'ARCHIVED' } : {};
+    const collections = await databaseCollections();
     const [messages, total] = await Promise.all([
-      prisma.contactMessage.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take }),
-      prisma.contactMessage.count({ where }),
+      collections.contactMessages.find(where).sort({ createdAt: -1 }).skip(skip).limit(take).toArray(),
+      collections.contactMessages.countDocuments(where),
     ]);
-    res.json({ messages, meta: { page, pageSize, total, pages: Math.ceil(total / pageSize) } });
+    res.json({ messages: messages.map(asId), meta: { page, pageSize, total, pages: Math.ceil(total / pageSize) } });
   }),
 );
 
@@ -576,10 +744,13 @@ router.patch(
   requireContentAccess,
   asyncHandler(async (req, res) => {
     const { status } = z.object({ status: z.enum(['NEW', 'READ', 'ARCHIVED']) }).parse(req.body);
-    const existing = await prisma.contactMessage.findUnique({ where: { id: req.params.id } });
+    const collections = await databaseCollections();
+    const existing = await collections.contactMessages.findOne({ _id: req.params.id });
     if (!existing) throw new AppError(404, 'Mensaje no encontrado.', 'NOT_FOUND');
-    const message = await prisma.contactMessage.update({ where: { id: existing.id }, data: { status } });
-    res.json({ message });
+    await collections.contactMessages.updateOne({ _id: existing._id }, { $set: { status, updatedAt: new Date() } });
+    const message = await collections.contactMessages.findOne({ _id: existing._id });
+    if (!message) throw new AppError(404, 'Mensaje no encontrado.', 'NOT_FOUND');
+    res.json({ message: asId(message) });
   }),
 );
 
@@ -590,17 +761,22 @@ router.get(
     const { page, pageSize, skip, take } = pagination(req.query as Record<string, unknown>);
     const action = typeof req.query.action === 'string' ? req.query.action : '';
     const where = action ? { action } : {};
+    const collections = await databaseCollections();
     const [logs, total] = await Promise.all([
-      prisma.activityLog.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take,
-        include: { actor: { select: { firstName: true, lastName: true, email: true } } },
-      }),
-      prisma.activityLog.count({ where }),
+      collections.activityLogs.find(where).sort({ createdAt: -1 }).skip(skip).limit(take).toArray(),
+      collections.activityLogs.countDocuments(where),
     ]);
-    res.json({ logs, meta: { page, pageSize, total, pages: Math.ceil(total / pageSize) } });
+    const actors = await usersById(collections, logs.flatMap((log) => (log.actorId ? [log.actorId] : [])));
+    res.json({
+      logs: logs.map((log) => {
+        const actor = log.actorId ? actors.get(log.actorId) : undefined;
+        return {
+          ...asId(log),
+          actor: actor ? { firstName: actor.firstName, lastName: actor.lastName, email: actor.email } : null,
+        };
+      }),
+      meta: { page, pageSize, total, pages: Math.ceil(total / pageSize) },
+    });
   }),
 );
 
@@ -613,23 +789,36 @@ router.get(
     if (status && !REQUEST_STATUSES.includes(status as (typeof REQUEST_STATUSES)[number])) {
       throw new AppError(422, 'Estado inválido.', 'VALIDATION_ERROR');
     }
-    const where = status ? { status } : {};
+    const where: Filter<ServiceRequestDocument> = status
+      ? { status: status as ServiceRequestDocument['status'] }
+      : {};
+    const collections = await databaseCollections();
     const [requests, total] = await Promise.all([
-      prisma.serviceRequest.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take,
-        include: {
-          customer: { select: { firstName: true, lastName: true, email: true } },
-          merchant: { select: { name: true } },
-          driver: { select: { firstName: true, lastName: true } },
-          product: { select: { name: true, price: true } },
-        },
-      }),
-      prisma.serviceRequest.count({ where }),
+      collections.serviceRequests.find(where).sort({ createdAt: -1 }).skip(skip).limit(take).toArray(),
+      collections.serviceRequests.countDocuments(where),
     ]);
-    res.json({ requests, meta: { page, pageSize, total, pages: Math.ceil(total / pageSize) } });
+    const [customers, requestMerchants, drivers, products] = await Promise.all([
+      usersById(collections, requests.map((request) => request.customerId)),
+      merchantsById(collections, requests.flatMap((request) => (request.merchantId ? [request.merchantId] : []))),
+      usersById(collections, requests.flatMap((request) => (request.driverId ? [request.driverId] : []))),
+      productsById(collections, requests.flatMap((request) => (request.productId ? [request.productId] : []))),
+    ]);
+    res.json({
+      requests: requests.map((request) => {
+        const customer = customers.get(request.customerId);
+        const merchant = request.merchantId ? requestMerchants.get(request.merchantId) : undefined;
+        const driver = request.driverId ? drivers.get(request.driverId) : undefined;
+        const product = request.productId ? products.get(request.productId) : undefined;
+        return {
+          ...asId(request),
+          customer: customer ? { firstName: customer.firstName, lastName: customer.lastName, email: customer.email } : null,
+          merchant: merchant ? { name: merchant.name } : null,
+          driver: driver ? { firstName: driver.firstName, lastName: driver.lastName } : null,
+          product: product ? { name: product.name, price: product.price } : null,
+        };
+      }),
+      meta: { page, pageSize, total, pages: Math.ceil(total / pageSize) },
+    });
   }),
 );
 
@@ -644,19 +833,25 @@ router.post(
   requireAdmin,
   asyncHandler(async (req, res) => {
     const data = broadcastSchema.parse(req.body);
-    const users = await prisma.user.findMany({
-      where: { status: 'ACTIVE', ...(data.role ? { role: data.role } : {}) },
-      select: { id: true },
-    });
+    const collections = await databaseCollections();
+    const users = await collections.users
+      .find({ status: 'ACTIVE', ...(data.role ? { role: data.role } : {}) })
+      .project<{ _id: string }>({ _id: 1 })
+      .toArray();
     if (users.length === 0) throw new AppError(400, 'No hay destinatarios para este envío.', 'NO_RECIPIENTS');
-    await prisma.notification.createMany({
-      data: users.map((u) => ({
-        userId: u.id,
+    const now = new Date();
+    await collections.notifications.insertMany(
+      users.map((user) => ({
+        _id: newDocumentId(),
+        userId: user._id,
         title: data.title,
         body: data.body,
         type: 'INFO',
+        link: null,
+        read: false,
+        createdAt: now,
       })),
-    });
+    );
     await logActivity({
       actorId: req.user!.id,
       action: 'BROADCAST_NOTIFICATION',
@@ -670,7 +865,7 @@ router.post(
 
 function parseFeatures(value: string): string[] {
   try {
-    const parsed = JSON.parse(value);
+    const parsed: unknown = JSON.parse(value);
     return Array.isArray(parsed) ? parsed.map(String) : [];
   } catch {
     return [];
@@ -679,13 +874,14 @@ function parseFeatures(value: string): string[] {
 
 function parseJson(value: string): unknown {
   try {
-    return JSON.parse(value);
+    return JSON.parse(value) as unknown;
   } catch {
     return value;
   }
 }
 
 async function uniqueSlug(
+  collections: Collections,
   model: 'category' | 'service' | 'newsPost',
   name: string,
   ignoreId?: string,
@@ -696,11 +892,11 @@ async function uniqueSlug(
   for (;;) {
     const existing =
       model === 'category'
-        ? await prisma.category.findUnique({ where: { slug: candidate } })
+        ? await collections.categories.findOne({ slug: candidate })
         : model === 'service'
-          ? await prisma.service.findUnique({ where: { slug: candidate } })
-          : await prisma.newsPost.findUnique({ where: { slug: candidate } });
-    if (!existing || existing.id === ignoreId) return candidate;
+          ? await collections.services.findOne({ slug: candidate })
+          : await collections.newsPosts.findOne({ slug: candidate });
+    if (!existing || existing._id === ignoreId) return candidate;
     candidate = `${base}-${n++}`;
   }
 }

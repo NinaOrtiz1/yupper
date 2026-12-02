@@ -8,7 +8,7 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          Estos términos describen las condiciones de uso de YUPPER Web y de las funciones digitales
+          Estos términos describen las condiciones de uso de YUPPER y de las funciones digitales
           disponibles en este sitio. Al crear una cuenta o utilizar la plataforma, aceptas estas
           condiciones en su versión vigente.
         </p>
@@ -59,7 +59,7 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          Los roles disponibles son cliente, conductor, comercio y administrador. Cada rol accede
+          Los roles disponibles son cliente, repartidor, comercio y administrador. Cada rol accede
           únicamente a las funciones autorizadas por el servidor.
         </p>
         <p>
@@ -220,7 +220,7 @@ export function TermsPage() {
       <LegalLayout
         eyebrow="Términos"
         title="Términos y condiciones"
-        description="Reglas generales para el uso de YUPPER Web y de las funciones disponibles."
+        description="Reglas generales para el uso de YUPPER y de las funciones disponibles."
         sections={sections}
       />
     </>

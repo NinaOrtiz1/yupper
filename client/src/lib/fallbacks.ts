@@ -3,11 +3,11 @@ import type { ServiceFeature, SiteContent } from './types';
 export const fallbackServices: ServiceFeature[] = [
   {
     id: 'customer',
-    name: 'YUPPER Customer',
+    name: 'Experiencia de cliente',
     slug: 'customer',
     shortDescription: 'Servicios y experiencias para clientes.',
     description:
-      'Un espacio para descubrir comercios, explorar productos y gestionar solicitudes desde cualquier dispositivo. YUPPER Customer conecta al cliente con el ecosistema desde una sola cuenta.',
+      'Un espacio para descubrir comercios, explorar productos y gestionar solicitudes desde cualquier dispositivo.',
     icon: 'user',
     status: 'ACTIVE',
     sortOrder: 1,
@@ -25,15 +25,15 @@ export const fallbackServices: ServiceFeature[] = [
   },
   {
     id: 'driver',
-    name: 'YUPPER Driver',
+    name: 'Panel de repartidor',
     slug: 'driver',
-    shortDescription: 'Herramientas para conductores y colaboradores.',
+    shortDescription: 'Herramientas para repartidores y colaboradores.',
     description:
-      'Panel de trabajo para conductores con disponibilidad, solicitudes asignadas e historial de actividad. La arquitectura queda preparada para geolocalización y seguimiento en tiempo real.',
+      'Panel de trabajo para repartidores con disponibilidad, solicitudes asignadas e historial de actividad.',
     icon: 'car',
     status: 'ACTIVE',
     sortOrder: 2,
-    category: 'Conductor',
+    category: 'Repartidor',
     route: '/app/conductor',
     roles: ['DRIVER'],
     features: [
@@ -47,7 +47,7 @@ export const fallbackServices: ServiceFeature[] = [
   },
   {
     id: 'merchant',
-    name: 'YUPPER Merchant',
+    name: 'Panel de comercio',
     slug: 'merchant',
     shortDescription: 'Soluciones digitales para negocios y comercios.',
     description:
@@ -73,7 +73,7 @@ export const fallbackServices: ServiceFeature[] = [
     slug: 'delivery',
     shortDescription: 'Envíos rápidos y seguimiento del paquete.',
     description:
-      'Diseñado para mover pedidos y entregas entre clientes, comercios y conductores con trazabilidad y coordinación de tiempos.',
+      'Diseñado para mover pedidos y entregas entre clientes, comercios y repartidores con coordinación de tiempos.',
     icon: 'truck',
     status: 'COMING_SOON',
     sortOrder: 4,
@@ -82,14 +82,14 @@ export const fallbackServices: ServiceFeature[] = [
     roles: ['CUSTOMER', 'DRIVER', 'MERCHANT'],
     features: [
       'Creación de entregas y seguimiento',
-      'Asignación inteligente a conductores',
+      'Asignación de solicitudes a repartidores',
       'Confirmación de recepción',
       'Cobertura por zona (próximamente)',
     ],
   },
   {
     id: 'food',
-    name: 'YUPPER Food',
+    name: 'Pedidos de comida',
     slug: 'food',
     shortDescription: 'Pedidos de comida y restaurantes.',
     description:
@@ -97,7 +97,7 @@ export const fallbackServices: ServiceFeature[] = [
     icon: 'utensils',
     status: 'IN_DEVELOPMENT',
     sortOrder: 5,
-    category: 'Food & delivery',
+    category: 'Comida y entregas',
     route: '/servicios/food',
     roles: ['CUSTOMER', 'MERCHANT', 'DRIVER'],
     features: [
@@ -133,7 +133,7 @@ export const fallbackServices: ServiceFeature[] = [
     slug: 'payments',
     shortDescription: 'Cobros, wallets y liquidaciones.',
     description:
-      'Base para pagos, comisiones y liquidaciones que conecten a usuarios, conductores y comercios dentro del ecosistema.',
+      'Base para pagos, comisiones y liquidaciones que conecten a usuarios, repartidores y comercios dentro de la plataforma.',
     icon: 'wallet',
     status: 'IN_DEVELOPMENT',
     sortOrder: 7,
@@ -193,7 +193,7 @@ export const fallbackServices: ServiceFeature[] = [
     slug: 'analytics',
     shortDescription: 'Panel de indicadores y visión general.',
     description:
-      'Panel de administración para revisión de métricas, actividad, servicios y distintos estados operativos del ecosistema.',
+      'Panel de administración para revisar métricas, actividad y estados de la plataforma.',
     icon: 'bar-chart-3',
     status: 'ACTIVE',
     sortOrder: 10,
@@ -209,40 +209,17 @@ export const fallbackServices: ServiceFeature[] = [
   },
 ];
 
-export const serviceCatalogGroups = [
-  {
-    label: 'Movilidad y transporte',
-    description: 'Solicitudes, viajes, conductores y coordinación operativa.',
-    items: ['customer', 'driver', 'delivery', 'fleet'],
-  },
-  {
-    label: 'Compra y comercio',
-    description: 'Catálogos, comercios, productos y pagos.',
-    items: ['commerce', 'merchant', 'payments'],
-  },
-  {
-    label: 'Experiencia del usuario',
-    description: 'Soporte, historial, notificaciones y cuenta.',
-    items: ['support', 'analytics'],
-  },
-  {
-    label: 'Próximamente',
-    description: 'Funciones en desarrollo, pruebas y despliegue gradual.',
-    items: ['food'],
-  },
-] as const;
-
 export const fallbackContent: SiteContent = {
   about: {
-    title: 'Un ecosistema digital que conecta personas, conductores y comercios.',
+    title: 'Una plataforma que conecta clientes, repartidores y comercios.',
     intro:
-      'YUPPER reúne servicios, herramientas y experiencias en una sola plataforma. La aplicación móvil y YUPPER Web comparten identidad, cuenta y objetivo: simplificar la conexión entre quienes necesitan un servicio y quienes lo ofrecen.',
+      'YUPPER reúne comercios, productos y solicitudes en una sola plataforma. Puedes acceder desde el navegador y consultar las opciones disponibles en tu cuenta.',
     note: 'Texto base editable desde el panel administrativo.',
     pendingApproval: false,
   },
   mission: {
     title: 'Misión',
-    text: 'Impulsar un ecosistema digital accesible que conecte a clientes, conductores y comercios mediante herramientas claras, seguras y adaptadas a su día a día.',
+    text: 'Impulsar una plataforma accesible que conecte a clientes, repartidores y comercios mediante herramientas claras y seguras.',
     pendingApproval: true,
     note: 'Contenido propuesto — pendiente de aprobación oficial.',
   },
@@ -266,16 +243,16 @@ export const fallbackContent: SiteContent = {
   whyYupper: {
     title: 'Una experiencia pensada para conectarse',
     items: [
-      'Una sola cuenta para acceder a los servicios disponibles.',
+      'Una sola cuenta para consultar las opciones disponibles.',
       'Experiencia adaptable a computadora, tablet y teléfono.',
-      'Roles y permisos separados para clientes, conductores y comercios.',
+      'Roles y permisos separados para clientes, repartidores y comercios.',
       'Contenido y catálogos administrados desde la plataforma.',
       'Base técnica preparada para futuras integraciones.',
     ],
     pendingApproval: false,
   },
   download: {
-    title: 'Lleva YUPPER contigo',
+    title: 'Accede a YUPPER desde tus dispositivos',
     compatibility: [
       'Aplicación Android en preparación.',
       'Requisitos mínimos oficiales pendientes de confirmación.',
@@ -321,7 +298,7 @@ export const benefits = [
   {
     key: 'conexion',
     title: 'Conexión real',
-    description: 'Clientes, conductores y comercios comparten un mismo ecosistema digital.',
+    description: 'Clientes, repartidores y comercios comparten una misma plataforma.',
     icon: 'network',
   },
   {

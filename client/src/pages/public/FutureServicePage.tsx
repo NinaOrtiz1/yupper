@@ -1,19 +1,32 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Clock3, ShieldCheck, Sparkles, Users } from 'lucide-react';
 import { Seo } from '@/components/Seo';
 import { Breadcrumbs } from '@/components/public/Breadcrumbs';
 import { ServiceIcon } from '@/components/ServiceIcon';
 import { Badge } from '@/components/ui/Badge';
 import { buttonStyles } from '@/components/ui/Button';
-import { fallbackServices } from '@/lib/fallbacks';
+import { ErrorState, PageLoader } from '@/components/ui/Feedback';
+import { useServices } from '@/hooks/usePublicData';
 import { humanRole, statusLabel, statusTone } from '@/lib/format';
 import { NotFoundPage } from './NotFoundPage';
 
 export function FutureServicePage({ preview = false }: { preview?: boolean }) {
   const { slug } = useParams();
-  const service = fallbackServices.find((item) => item.slug === slug);
+  const { services, isLoading, isError, refetch } = useServices();
+  const service = services.find((item) => item.slug === slug);
 
+  if (isLoading) return <PageLoader />;
+  if (isError) {
+    return (
+      <div className="container-page section-pad">
+        <ErrorState title="No pudimos cargar el estado del servicio" onRetry={() => { void refetch(); }} />
+      </div>
+    );
+  }
   if (!service) return <NotFoundPage />;
+  if (service.status === 'ACTIVE' && !preview) {
+    return <Navigate to={`/servicios/${service.slug}`} replace />;
+  }
 
   const isComingSoon = service.status === 'COMING_SOON';
   const isDevelopment = service.status === 'IN_DEVELOPMENT';
@@ -59,11 +72,6 @@ export function FutureServicePage({ preview = false }: { preview?: boolean }) {
                     <ArrowLeft className="size-4" aria-hidden />
                     {preview ? 'Volver al contenido' : 'Volver al catálogo'}
                   </Link>
-                  {!preview && (
-                    <Link to="/iniciar-sesion" className={buttonStyles({ variant: 'primary', size: 'md' })}>
-                      Acceder a YUPPER Web
-                    </Link>
-                  )}
                 </div>
               </div>
 
@@ -74,8 +82,10 @@ export function FutureServicePage({ preview = false }: { preview?: boolean }) {
                 </div>
                 <p className="mt-4 text-[15px] leading-7 text-[rgb(var(--theme-text-rgb))]">
                   {isDevelopment
-                    ? 'Este módulo está en desarrollo activo. Estamos afinando la experiencia, la lógica de negocio y la integración con el backend.'
-                    : 'Este servicio ya está planeado dentro del ecosistema YUPPER y aparecerá en futuras versiones de la plataforma.'}
+                    ? 'Este módulo independiente está en desarrollo activo. Estamos afinando la experiencia y sus integraciones; el flujo web actual de Delivery se mantiene disponible.'
+                    : service.status === 'DISABLED'
+                      ? 'Este servicio está deshabilitado y no acepta pedidos ni operaciones.'
+                      : 'Este módulo está planeado para una futura versión. Las solicitudes actuales se mantienen disponibles desde YUPPER.'}
                 </p>
 
                 <div className="mt-6 space-y-3">
